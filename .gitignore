@@ -1,0 +1,11 @@
+# Cached rasters and Parquet reads — hundreds of MB, re-fetchable.
+work/
+# Generated output.
+tiles/
+*.log
+
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
