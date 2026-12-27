@@ -11,6 +11,19 @@
   "bugs": {
     "url": "https://github.com/alberto-moreno-sa/cdmx-lidar/issues"
   },
+  "author": "Alberto Moreno",
+  "keywords": [
+    "lidar",
+    "inegi",
+    "overture-maps",
+    "mexico-city",
+    "reforma",
+    "three",
+    "react",
+    "wireframe",
+    "webgl",
+    "geospatial"
+  ],
   "type": "module",
   "sideEffects": false,
   "files": [
