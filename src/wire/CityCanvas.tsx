@@ -41,8 +41,10 @@ import {
 } from "three";
 import { fetchTile, type ParsedTile } from "../solid/tileLoader";
 import { MAX_BUILDING_HEIGHT } from "../solid/palette";
+import { reformaFlight } from "./avenue";
 import { ciudadStore } from "./ciudadStore";
 import { cityDataUrl } from "../data";
+import { monumentSegments } from "./monuments";
 import { fetchRoads, roadsUrl, type RoadNetwork } from "./roads";
 import { cityDim } from "./dim";
 import {
@@ -64,6 +66,7 @@ import { advancePlayhead, orbitPose } from "./viewer";
 import { buildingAt, buildingVolumes } from "./volumes";
 import {
   LABEL_ATTR,
+  MONUMENTS,
   matchLandmark,
   ringCentroid,
   type Landmark,
@@ -119,6 +122,8 @@ const LABEL_H = 36;
 const LABEL_RISE = 10;
 /** Inset from the frame's edges inside which a label may sit. */
 const LABEL_MARGIN = 8;
+/** Pixels a frame's corner captions take at its top and bottom, kept clear of labels. */
+const LABEL_CAPTION = 30;
 /**
  * Traffic runs this much faster than the speeds it was dealt. Seen from a
  * kilometre up the corridor a car at 15 m/s crosses the frame in a minute;
@@ -349,6 +354,17 @@ const reticle = (): LineSegments => {
   return new LineSegments(g, lineMaterial(0.9));
 };
 
+/** The Ángel and the Diana as wire (monuments.ts), in scene metres. */
+const monumentWires = (origin: Vec2): LineSegments => {
+  const pos = monumentSegments(origin);
+  const col = new Float32Array(pos.length);
+  for (let i = 0; i < col.length; i += 3) col.set(WIRE_ACCENT, i);
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(pos, 3));
+  g.setAttribute("color", new BufferAttribute(col, 3));
+  return new LineSegments(g, lineMaterial(1));
+};
+
 /** Move `v` toward `target`; returns how far it still has to go. */
 const dampVec = (v: Vector3, target: Vec3, lambda: number, dt: number) => {
   v.set(
@@ -403,11 +419,15 @@ export default function CityCanvas() {
     const camera = new PerspectiveCamera(48, 1, 1, 12000);
     camera.up.set(0, 0, 1);
 
-    // The corridor runs ~4.4 km east and ~0.8 km south of the first station.
-    const grid = referenceGrid(-1200, 5600, -3200, 1800, WIRE_GROUND);
+    // The tiles run ~4.3 km west and ~1.2 km east of the first station, and
+    // ~1.8 km to either side of it.
+    const grid = referenceGrid(-4400, 1300, -1900, 1800, WIRE_GROUND);
     scene.add(grid);
     const marker = reticle();
     scene.add(marker);
+    // The monuments go in with the real flight (loadIndex): the sample city
+    // has none.
+    let monuments: LineSegments | null = null;
 
     const state = {
       path: null as FlightPath | null,
@@ -542,12 +562,13 @@ export default function CityCanvas() {
         placed.every(
           (p) => p.x1 <= x0 || p.x0 >= x1 || p.y1 <= y0 || p.y0 >= y1,
         );
-      // Inside the frame when it is open; the canvas otherwise.
+      // Inside the frame when it is open, clear of the captions in its
+      // corners (ReformaFrame); the canvas otherwise.
       const f = ciudadStore.getFrame();
       const left = (f ? f.left : 0) + LABEL_MARGIN;
       const right = (f ? f.right : state.w) - LABEL_MARGIN;
-      const top = (f ? f.top : 0) + LABEL_MARGIN;
-      const bottom = (f ? f.bottom : state.h) - LABEL_MARGIN;
+      const top = f ? f.top + LABEL_CAPTION : LABEL_MARGIN;
+      const bottom = f ? f.bottom - LABEL_CAPTION : state.h - LABEL_MARGIN;
       const byDistance = landmarks
         .map((l) => {
           projected.set(
@@ -770,7 +791,11 @@ export default function CityCanvas() {
         const res = await fetch(indexUrl(), { signal });
         if (!res.ok) throw new Error(`index ${res.status}`);
         const index = (await res.json()) as CityIndex;
-        setPath(index.flight);
+        // The flight is the avenue's (avenue.ts); the index gives the ground.
+        setPath(reformaFlight(index.flight.ground));
+        ciudadStore.addLandmarks([...MONUMENTS]);
+        monuments = monumentWires(state.origin);
+        scene.add(monuments);
         ciudadStore.setLoad({ source: "lidar", total: index.tiles.length });
         state.queue = index.tiles.map((t) => ({
           tx: t.tx,
@@ -881,7 +906,7 @@ export default function CityCanvas() {
         dirty = true;
       }
 
-      // Station 02 dims the wire while the taco is in focus. A new dim
+      // Station 05 dims the wire while the taco is in focus. A new dim
       // restyles every tile; otherwise only the ones still fading in.
       const dim = cityDim(ciudadStore.getFocus());
       const redim = dim !== appliedDim;
@@ -990,6 +1015,10 @@ export default function CityCanvas() {
       (grid.material as LineBasicMaterial).dispose();
       marker.geometry.dispose();
       (marker.material as LineBasicMaterial).dispose();
+      if (monuments) {
+        monuments.geometry.dispose();
+        (monuments.material as LineBasicMaterial).dispose();
+      }
       renderer.dispose();
       // dispose() frees buffers but keeps the context. Release it too, unless
       // the canvas is still mounted — StrictMode re-runs this effect on the

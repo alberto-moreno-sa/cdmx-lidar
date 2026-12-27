@@ -92,7 +92,7 @@ const listeners = new Set<Listener>();
 
 let progress = 0;
 let station = 0;
-/** 0–1: how far station 02 has the scanner on the taco (see tacoScan.ts). */
+/** 0–1: how far station 05 has the scanner on the taco (see tacoScan.ts). */
 let focus = 0;
 let path: FlightPath | null = null;
 let load: LoadState = INITIAL_LOAD;
@@ -129,8 +129,8 @@ export const ciudadStore = {
   getProgress: () => progress,
   /**
    * Called per scroll frame. Notifies when the station changes, and while the
-   * viewer has the camera but the visitor has not taken it yet, when the
-   * scroll moves its playhead too, so entering the frame is not a cut.
+   * viewer has the camera but the visitor has not taken it, when the scroll
+   * moves its playhead too, so entering the frame is not a cut.
    */
   setProgress(p: number) {
     progress = p;
@@ -141,7 +141,7 @@ export const ciudadStore = {
   getFlightT: flightT,
   getFocus: () => focus,
   /**
-   * Written by station 02 on every frame of its track and read by the canvas
+   * Written by station 05 on every frame of its track and read by the canvas
    * inside its own loop, like progress; nothing in React subscribes to it.
    */
   setFocus(next: number) {
@@ -155,7 +155,11 @@ export const ciudadStore = {
     emit();
   },
   getViewer: () => viewer,
-  /** The frame has come on screen: take the camera where the scroll left it. */
+  /**
+   * The frame has come on screen: take the camera where the scroll has it,
+   * over the avenue like everywhere on the line, so there is no cut; the
+   * scroll keeps driving the playhead until the visitor takes it.
+   */
   activateViewer() {
     viewer = { ...INITIAL_VIEWER, active: true, t: progress };
     syncStation();
@@ -210,11 +214,15 @@ export const ciudadStore = {
     traffic = next;
     emit();
   },
-  /** Canvas unmounted: drop what it owned, keep the scroll and the verdict. */
+  /**
+   * Canvas unmounted: drop what it owned, keep the scroll and the verdict.
+   * Whether the viewer has the camera is the frame's (its observer says so,
+   * on screen or not), so that survives; its pose goes, back to the scroll's.
+   */
   resetCanvas() {
     path = null;
     station = 0;
-    viewer = INITIAL_VIEWER;
+    viewer = { ...INITIAL_VIEWER, active: viewer.active, t: progress };
     landmarks = NO_LANDMARKS;
     pointer = null;
     hover = null;

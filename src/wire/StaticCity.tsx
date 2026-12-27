@@ -2,8 +2,8 @@
  * ciudad/StaticCity.tsx — The city as a picture, for a browser that cannot
  * draw it.
  *
- * A capture of the live stage at station 00, the hero's own view with the
- * traffic in place, shown where WebGL 2 is missing or software-rendered,
+ * A capture of the live stage at station 00 — the hero's own view, up the
+ * avenue to the Ángel, with the traffic in place — shown where WebGL 2 is missing or software-rendered,
  * where DecompressionStream is missing, where the context was lost, or where
  * motion is reduced. Two captures, one per orientation, because the stage
  * frames the city differently on a phone (no view widening, the corridor

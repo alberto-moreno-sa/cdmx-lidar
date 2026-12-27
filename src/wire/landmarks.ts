@@ -1,12 +1,14 @@
 /**
- * ciudad/landmarks.ts — The towers of Reforma the viewer names.
+ * ciudad/landmarks.ts — The towers of Reforma the viewer names, and its two
+ * monuments.
  *
- * The tiles carry Overture's building names, so a landmark is found in the
+ * The tiles carry Overture's building names, so a tower is found in the
  * data as it streams in: a building whose name matches and whose measured
  * height is in the range of the published one (the corridor has two "Torre
  * Reforma"; only one is 236 m). The published figures are the ones the
  * project validates against, and the label prints both, so the comparison
- * the copy promises is on screen.
+ * the copy promises is on screen. The monuments are not buildings and not
+ * in the tiles; they are placed by hand (MONUMENTS).
  */
 import { cameraPose, type FlightPath, type Vec2 } from "./corridor";
 
@@ -18,6 +20,10 @@ export interface LandmarkDef {
   short: string;
   /** architectural height, metres, as published */
   published: number;
+  /** a monument on a roundabout, placed by hand, not a tower found in the tiles */
+  kind?: "monument";
+  /** what its label says under the name, in place of the two heights */
+  note?: string;
 }
 
 /** Found in the tiles: where it stands and what the LiDAR measured. */
@@ -65,6 +71,42 @@ export const LANDMARKS: readonly LandmarkDef[] = [
     published: 150,
   },
   { id: "hsbc", name: "HSBC", short: "HSBC", published: 131 },
+];
+
+/**
+ * The monuments on the avenue's roundabouts, at the roundabouts' centres:
+ * circles fitted through the carriageways in roads.bin (62 m and 49 m in
+ * radius), where the LiDAR ground is the flight's reference to within a
+ * metre, so their tops are their heights: the Ángel 45 m to the wreath, the
+ * Diana's bow 7 m over the basin. They are drawn to scale in wire
+ * (monuments.ts) and take labels, not marks on the scrubber: the towers'
+ * marks already crowd it, and the page opens on the Ángel.
+ */
+export const MONUMENTS: readonly Landmark[] = [
+  {
+    id: "angel",
+    name: "Ángel de la Independencia",
+    short: "Ángel",
+    published: 45,
+    kind: "monument",
+    note: "Columna de 1910 · 45 m · glorieta",
+    measured: 45,
+    x: 482402,
+    y: 2148097,
+    top: 45,
+  },
+  {
+    id: "diana",
+    name: "Diana Cazadora",
+    short: "Diana",
+    published: 7,
+    kind: "monument",
+    note: "Fuente de 1942 · glorieta",
+    measured: 7,
+    x: 481997,
+    y: 2147882,
+    top: 7,
+  },
 ];
 
 /** A namesake has to be at least this share of the published height. */

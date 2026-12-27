@@ -17,8 +17,9 @@ const PILL =
  * The viewer's readouts, in a fixed layer over the stage.
  *
  * The towers' labels are rendered here once, one element a landmark found in
- * the tiles, and CityCanvas moves them every frame to where the roof
- * projects (by LABEL_ATTR), hiding the ones that would collide or sit too
+ * the tiles (or placed by hand: the monuments, which print their note in
+ * place of the heights), and CityCanvas moves them every frame to where the
+ * roof projects (by LABEL_ATTR), hiding the ones that would collide or sit too
  * far, and flipping one to the left of its roof (`data-flip`) when the
  * frame's edge is in the way. The hover readout follows the cursor at the pixel the canvas picked
  * at. useVeilHole clips this layer to the frame, so nothing shows outside
@@ -45,12 +46,24 @@ export const LandmarkLabels = () => {
         >
           <span className="mt-[3px] block h-1.5 w-1.5 shrink-0 rounded-full bg-accent shadow-[0_0_8px_rgba(102,217,237,0.9)]" />
           <span className={cx(PILL, "flex flex-col gap-px text-text-primary")}>
-            <span className="text-accent">{l.name}</span>
-            <span className="flex flex-col text-text-muted sm:flex-row sm:gap-1">
-              <span>{formatHeight(l.measured)} medida</span>
-              <span className="max-sm:hidden">·</span>
-              <span>{formatPublished(l.published)} publicada</span>
-            </span>
+            {l.kind === "monument" ? (
+              // On a phone the frame is too narrow for the full name beside
+              // the column: the short one, and the note goes.
+              <>
+                <span className="text-accent sm:hidden">{l.short}</span>
+                <span className="text-accent max-sm:hidden">{l.name}</span>
+                <span className="text-text-muted max-sm:hidden">{l.note}</span>
+              </>
+            ) : (
+              <>
+                <span className="text-accent">{l.name}</span>
+                <span className="flex flex-col text-text-muted sm:flex-row sm:gap-1">
+                  <span>{formatHeight(l.measured)} medida</span>
+                  <span className="max-sm:hidden">·</span>
+                  <span>{formatPublished(l.published)} publicada</span>
+                </span>
+              </>
+            )}
           </span>
         </div>
       ))}

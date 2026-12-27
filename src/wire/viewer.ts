@@ -22,7 +22,10 @@ export interface ViewerState {
   /** magnification: 1 is the flight's distance, 2 half of it */
   zoom: number;
   playing: boolean;
-  /** the visitor has seeked, played or orbited: the scroll no longer drives t */
+  /**
+   * the visitor has taken the playhead — seeking, playing, a nudge, an
+   * orbit — so the scroll no longer drives t
+   */
   touched: boolean;
 }
 
@@ -34,7 +37,7 @@ export interface ViewerState {
 export const VIEWER_PITCH = -0.04;
 
 /** Magnification the viewer opens at: inside the city, under the towers. */
-export const VIEWER_ZOOM = 1.6;
+export const VIEWER_ZOOM = 1.25;
 
 export const INITIAL_VIEWER: ViewerState = {
   active: false,
@@ -59,7 +62,7 @@ export const ORBIT = {
   pitchPerPx: 0.004,
 } as const;
 
-/** Seconds the playhead takes for the whole corridor: 50 stations, 4.4 km. */
+/** Seconds the playhead takes for the whole flight: 50 stations, 1.8 km. */
 export const PLAY_SECONDS = 36;
 
 const clamp = (v: number, lo: number, hi: number): number =>
@@ -166,4 +169,80 @@ export const holePolygon = (
   const r = px(right);
   const b = px(bottom);
   return `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${l} ${t}, ${l} ${b}, ${r} ${b}, ${r} ${t}, ${l} ${t})`;
+};
+
+/** One press of a movement control: a station along the line, a turn, a tilt, a zoom step. */
+export type Nudge =
+  "back" | "forward" | "left" | "right" | "up" | "down" | "in" | "out";
+
+/** Radians a turn moves the camera round its target: 12°, thirty presses a circle. */
+export const TURN_STEP = Math.PI / 15;
+/** Radians a tilt raises or lowers the camera: 4.5°. */
+export const TILT_STEP = Math.PI / 40;
+/** Factor a zoom step closes in by. */
+export const ZOOM_STEP = 1.25;
+
+/** A yaw kept in (-π, π], so a full circle of turns comes home. */
+export const wrapYaw = (yaw: number): number =>
+  Math.atan2(Math.sin(yaw), Math.cos(yaw));
+
+/**
+ * The change a movement control makes, for the store: the controls under
+ * the frame and the arrow keys on it both press these. Moving goes a
+ * station at a time along the flight line, in the frame's own count;
+ * turning left takes the camera anticlockwise round its target, so the
+ * view pans left; every press takes the camera from the scroll (touched)
+ * and stops the flight.
+ */
+export const nudge = (
+  viewer: ViewerState,
+  what: Nudge,
+  count: number,
+): Partial<ViewerState> => {
+  const last = Math.max(1, count - 1);
+  const station = Math.round(viewer.t * last);
+  const patch: Partial<ViewerState> = { playing: false, touched: true };
+  switch (what) {
+    case "back":
+      return { ...patch, t: Math.max(0, station - 1) / last };
+    case "forward":
+      return { ...patch, t: Math.min(last, station + 1) / last };
+    case "left":
+      return { ...patch, yaw: wrapYaw(viewer.yaw + TURN_STEP) };
+    case "right":
+      return { ...patch, yaw: wrapYaw(viewer.yaw - TURN_STEP) };
+    case "up":
+      return { ...patch, pitch: clampPitch(viewer.pitch + TILT_STEP) };
+    case "down":
+      return { ...patch, pitch: clampPitch(viewer.pitch - TILT_STEP) };
+    case "in":
+      return { ...patch, zoom: clampZoom(viewer.zoom * ZOOM_STEP) };
+    case "out":
+      return { ...patch, zoom: clampZoom(viewer.zoom / ZOOM_STEP) };
+  }
+};
+
+/**
+ * The nudge a key on the frame makes, or null for any other key: the arrows
+ * turn and step, Shift with up or down tilts, plus and minus zoom.
+ */
+export const keyNudge = (key: string, shift: boolean): Nudge | null => {
+  switch (key) {
+    case "ArrowLeft":
+      return "left";
+    case "ArrowRight":
+      return "right";
+    case "ArrowUp":
+      return shift ? "up" : "forward";
+    case "ArrowDown":
+      return shift ? "down" : "back";
+    case "+":
+    case "=":
+      return "in";
+    case "-":
+    case "_":
+      return "out";
+    default:
+      return null;
+  }
 };

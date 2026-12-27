@@ -1,12 +1,14 @@
 /**
  * ciudad/corridor.ts — Where the camera is for a given scroll position.
  *
- * The flight line comes from `public/data/city/index.json`: 50 stations about
- * 90 m apart along Paseo de la Reforma, in EPSG:6369 metres, with the heading
- * the avenue runs on. Scroll progress 0→1 walks that line end to end, except
- * through the taco's pinned stretch, where the flight all but holds (see
- * `flightProgress`). All of the maths lives here, with no DOM or three.js, so
- * it is testable and the canvas only has to copy numbers into vectors.
+ * The flight line is built in avenue.ts: 50 stations 37 m apart down the
+ * centreline of Paseo de la Reforma, in EPSG:6369 metres, heading south-west
+ * from north-east of the Ángel to the Castillo de Chapultepec (the ground
+ * reference comes from `public/data/city/index.json`). Scroll progress 0→1
+ * walks that line end to end, except through the taco's pinned stretch,
+ * where the flight all but holds (see `flightProgress`). All of the maths
+ * lives here, with no DOM or three.js, so it is testable and the canvas only
+ * has to copy numbers into vectors.
  */
 
 export type Vec2 = [number, number];
@@ -25,20 +27,25 @@ export interface Pose {
   target: Vec3;
 }
 
-/** Camera rig relative to the active station, in metres. */
+/**
+ * Camera rig relative to the active station, in metres: 530 m behind its
+ * look-ahead point and 154 m up, on the avenue's own axis, so the
+ * carriageway runs straight up the frame and the Ángel's column stands
+ * mid-frame when the page opens, the towers rising a kilometre beyond.
+ */
 export const CAMERA = {
   /** behind the station, against the heading */
-  back: 500,
-  /** off to one side so the facades read in perspective */
-  side: 170,
-  /** altitude for the flyover */
-  up: 250,
+  back: 210,
+  /** off the axis; zero keeps the camera over the carriageway */
+  side: 0,
+  /** altitude for the flyover: below the tallest roofs, above the rest */
+  up: 154,
   /** how far past the station the camera looks */
   ahead: 320,
   /** look slightly above street level, at the lower floors */
   targetZ: 50,
-  /** extra altitude gained in the closing overview */
-  finaleRise: 420,
+  /** extra altitude gained in the closing overview of the park and the Castillo */
+  finaleRise: 300,
 } as const;
 
 const clamp01 = (t: number): number => Math.min(1, Math.max(0, t));
@@ -115,6 +122,16 @@ export const stationAt = (t: number, stations: Vec2[]): Vec2 => {
   if (k === 0) return [ax, ay];
   if (k === 1) return [bx, by];
   return [ax + (bx - ax) * k, ay + (by - ay) * k];
+};
+
+/**
+ * Metres from the first station to the foot of `point` on the flight line;
+ * negative behind the start. For sorting what the flight passes.
+ */
+export const alongPath = (point: Vec2, path: FlightPath): number => {
+  const h = (path.heading * Math.PI) / 180;
+  const [sx, sy] = path.stations[0];
+  return (point[0] - sx) * Math.sin(h) + (point[1] - sy) * Math.cos(h);
 };
 
 /** Nearest station index for the HUD readout. */

@@ -10,7 +10,7 @@ The package is consumed from a git tag; it builds itself on install (`prepare` r
 
 ```json
 "dependencies": {
-  "@alberthiggs/ciudad-viewer": "github:alberto-moreno-sa/ciudad-viewer#v0.1.0"
+  "@alberthiggs/ciudad-viewer": "github:alberto-moreno-sa/ciudad-viewer#v0.2.0"
 }
 ```
 
@@ -106,13 +106,13 @@ A cross-origin host needs CORS on the files and the host in the page's `connect-
 
 ### `data/city/`
 
-| File                             | What                                                                                                                                                                    |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `index.json`                     | the tile grid (`nx × ny`, origin, tile and grid sizes), the byte size and building count of each tile, and the 50-station flight line                                   |
-| `t_{x}_{y}.bin` (77 files)       | one tile: a JSON header, then a gzip stream with the ground + canopy height grid and every footprint ring; ~50 KB each, decoded by `tileLoader.ts`                      |
-| `roads.bin`                      | the corridor's streets from OpenStreetMap as a graph of edges on the LiDAR ground, for the simulated traffic; same wire layout as the tiles, written by `bake-roads.py` |
-| `still-{1000,1600,2400}.webp`    | the live stage at station 00, landscape, for browsers without hardware WebGL 2 or with reduced motion (`StaticCity`)                                                    |
-| `still-portrait-{720,1080}.webp` | the same view framed for a phone                                                                                                                                        |
+| File                             | What                                                                                                                                                                                                                               |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `index.json`                     | the tile grid (`nx × ny`, origin, tile and grid sizes), the byte size and building count of each tile, and the flight's ground level (the 50-station line itself is built in `src/wire/avenue.ts`, down the avenue from the Ángel) |
+| `t_{x}_{y}.bin` (77 files)       | one tile: a JSON header, then a gzip stream with the ground + canopy height grid and every footprint ring; ~50 KB each, decoded by `tileLoader.ts`                                                                                 |
+| `roads.bin`                      | the corridor's streets from OpenStreetMap as a graph of edges on the LiDAR ground, for the simulated traffic; same wire layout as the tiles, written by `bake-roads.py`                                                            |
+| `still-{1000,1600,2400}.webp`    | the live stage at station 00 (over the avenue, the Ángel mid-frame), landscape, for browsers without hardware WebGL 2 or with reduced motion (`StaticCity`)                                                                        |
+| `still-portrait-{720,1080}.webp` | the same view framed for a phone                                                                                                                                                                                                   |
 
 The tiles and `index.json` are built by [cdmx-lidar](https://github.com/alberto-moreno-sa/cdmx-lidar); regenerate them there and copy the output here.
 

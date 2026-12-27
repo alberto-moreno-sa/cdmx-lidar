@@ -41,9 +41,17 @@ export {
   scrollProgress,
   stationAt,
   stationIndex,
+  alongPath,
   cameraPose,
   damp,
 } from "./wire/corridor";
+export {
+  REFORMA_AXIS,
+  FLIGHT,
+  avenueDirection,
+  distanceToAvenue,
+  reformaFlight,
+} from "./wire/avenue";
 export type { FlightPath, Hold, Pose, Vec2, Vec3 } from "./wire/corridor";
 export {
   ORBIT,
@@ -60,10 +68,17 @@ export {
   playheadLabel,
   zoomLabel,
   holePolygon,
+  TURN_STEP,
+  TILT_STEP,
+  ZOOM_STEP,
+  wrapYaw,
+  nudge,
+  keyNudge,
 } from "./wire/viewer";
-export type { ViewerState } from "./wire/viewer";
+export type { ViewerState, Nudge } from "./wire/viewer";
 export {
   LANDMARKS,
+  MONUMENTS,
   LABELS_ID,
   LABEL_ATTR,
   matchLandmark,
@@ -74,6 +89,13 @@ export {
   formatPublished,
 } from "./wire/landmarks";
 export type { Landmark, LandmarkDef } from "./wire/landmarks";
+export {
+  ANGEL_TOP,
+  DIANA_TOP,
+  angelSegments,
+  dianaSegments,
+  monumentSegments,
+} from "./wire/monuments";
 export {
   HERO_COORDS,
   heroPoint,
