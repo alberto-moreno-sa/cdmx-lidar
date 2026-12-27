@@ -4,7 +4,7 @@
  * The real data is built by the pipeline in `cdmx_lidar/`: 12,414 Overture
  * footprints along Paseo de la Reforma, each with a height measured off
  * INEGI's 1.5 m LiDAR surface, packed as 77 tiles of ~50 KB (3.9 MB in all)
- * under `data/city/` and decoded by `solid/tileLoader.ts`. This module exists
+ * under `data/city/` and decoded by `wire/tileLoader.ts`. This module exists
  * for when that data is not reachable — the index fetch fails, a test runs
  * under Node, a Storybook has no network — and produces something with the same
  * shape (`ParsedTile`) so every consumer downstream is indifferent to which one
@@ -13,7 +13,7 @@
  * Everything derives from a seeded PRNG, so the same seed always yields the
  * same skyline and a visual regression can diff against it.
  */
-import type { Building, ParsedTile } from "../solid/tileLoader";
+import type { Building, ParsedTile } from "./tileLoader";
 
 export const SAMPLE_SEED = 0x1d4c;
 /** Roughly what a dense Reforma tile holds. */

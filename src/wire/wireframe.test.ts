@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ParsedTile } from "../solid/tileLoader";
+import type { ParsedTile } from "./tileLoader";
 import { generateSampleTile } from "./sampleTile";
 import { buildingEdges, hexToRgb, terrainWire } from "./wireframe";
 

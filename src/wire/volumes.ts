@@ -10,7 +10,7 @@
  * can count what it writes.
  */
 import { ShapeUtils, Vector2 } from "three";
-import type { ParsedTile } from "../solid/tileLoader";
+import type { ParsedTile } from "./tileLoader";
 import { WIRE_ACCENT, WIRE_DIM, type Rgb } from "./wireframe";
 
 export interface VolumeBuffers {

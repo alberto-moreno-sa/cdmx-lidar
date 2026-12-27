@@ -39,8 +39,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { fetchTile, type ParsedTile } from "../solid/tileLoader";
-import { MAX_BUILDING_HEIGHT } from "../solid/palette";
+import { fetchTile, MAX_BUILDING_HEIGHT, type ParsedTile } from "./tileLoader";
 import { reformaFlight } from "./avenue";
 import { ciudadStore } from "./ciudadStore";
 import { cityDataUrl } from "../data";

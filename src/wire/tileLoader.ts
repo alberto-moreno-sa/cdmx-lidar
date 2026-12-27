@@ -1,5 +1,5 @@
 /**
- * solid/tileLoader.ts — Fetch + decode one city tile.
+ * wire/tileLoader.ts — Fetch + decode one city tile.
  *
  * A tile holds a ground+canopy height grid and the buildings whose centroid
  * falls inside it. Both come from the same gzip stream: the grid as row-major
@@ -129,3 +129,9 @@ export const fetchTile = async (
     buildings,
   };
 };
+
+/**
+ * Tallest building in the dataset (Torre Reforma measures 236 m): the ceiling
+ * the wire normalises heights against.
+ */
+export const MAX_BUILDING_HEIGHT = 240;

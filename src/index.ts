@@ -7,8 +7,7 @@
  * This entry has no three.js in it: the store, the hooks, the HUD and the
  * labels, the still picture and the pure maths a page needs around the
  * stage. The stage itself is `@alberthiggs/ciudad-viewer/canvas`, meant for
- * `lazy(() => import(...))`. (`./survey` is a legacy entry, kept while pages
- * that predate this viewer still import it.)
+ * `lazy(() => import(...))`.
  */
 export { setCityDataBase, getCityDataBase, cityDataUrl } from "./data";
 export { useWebGL } from "./hooks/useWebGL";
@@ -106,10 +105,10 @@ export {
   formatMetres,
 } from "./wire/geojson";
 export type { HeroPoint, HeroPointProperties } from "./wire/geojson";
-export { fetchTile, tileUrl, tileKey } from "./solid/tileLoader";
+export { fetchTile, tileUrl, tileKey } from "./wire/tileLoader";
 export type {
   ParsedTile,
   Building,
   BuildingAttrs,
   TileHeader,
-} from "./solid/tileLoader";
+} from "./wire/tileLoader";

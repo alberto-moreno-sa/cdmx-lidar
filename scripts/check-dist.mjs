@@ -1,10 +1,8 @@
 #!/usr/bin/env node
-// Checks the built package keeps three promises a consumer relies on:
-//   1. the root entry's import graph reaches neither `three` nor `@react-three/*`,
-//      so a page can render the HUD and the store without the renderer;
-//   2. the canvas entry's graph reaches no `@react-three/*` (that is the
-//      legacy survey entry's optional peer);
-//   3. `ciudadStore` is defined in exactly one file, so the HUD, the frame and
+// Checks the built package keeps two promises a consumer relies on:
+//   1. the root entry's import graph does not reach `three`, so a page can
+//      render the HUD and the store without the renderer;
+//   2. `ciudadStore` is defined in exactly one file, so the HUD, the frame and
 //      the lazily loaded canvas all read and write the same store.
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -35,11 +33,9 @@ const graph = (entry) => {
 
 const reaches = (g, test) => g.external.filter(test);
 const isThree = (s) => s === "three" || s.startsWith("three/");
-const isFiber = (s) => s.startsWith("@react-three/");
 
 const root = graph("index.js");
 const canvas = graph("canvas.js");
-const survey = graph("survey.js");
 const storeFiles = readdirSync(dist).filter(
   (f) =>
     f.endsWith(".js") &&
@@ -50,10 +46,6 @@ const storeFiles = readdirSync(dist).filter(
 
 const problems = [];
 if (reaches(root, isThree).length) problems.push("index.js reaches three");
-if (reaches(root, isFiber).length)
-  problems.push("index.js reaches @react-three");
-if (reaches(canvas, isFiber).length)
-  problems.push("canvas.js reaches @react-three");
 if (storeFiles.length !== 1)
   problems.push(
     `ciudadStore is defined in ${storeFiles.length} files: ${storeFiles.join(", ")}`,
@@ -62,7 +54,6 @@ if (storeFiles.length !== 1)
 for (const [name, g] of [
   ["index.js", root],
   ["canvas.js", canvas],
-  ["survey.js", survey],
 ])
   console.log(
     `${name}: ${g.files.join(" + ")} — externals: ${g.external.join(", ")}`,

@@ -36,7 +36,7 @@ Three things live here, and they meet in `data/city/`:
 | [`cdmx_lidar/`](cdmx_lidar/)                       | the pipeline: `inegi.py` (sheets, downloads, rasters), `overture.py` (footprints), `heights.py` (measuring), `tiles.py` (packing, wire format) |
 | [`build.py`](build.py), [`preview.py`](preview.py) | run the pipeline end to end; read the tiles back and draw them, as a decode check without a browser                                            |
 | [`data/city/`](data/city/)                         | the built tiles, `index.json`, `roads.bin` and the stills: committed, and shipped in the package                                               |
-| [`src/`](src/)                                     | the viewer: the `index` and `canvas` entries, `wire/` (the engine and its React bindings), the tile decoder, `hooks/`                          |
+| [`src/`](src/)                                     | the viewer: the `index` and `canvas` entries, `wire/` (the engine, its React bindings and the tile decoder), `hooks/`                          |
 | [`scripts/`](scripts/)                             | `bake-roads.py` (OpenStreetMap streets → `roads.bin`), `check-dist.mjs` (what the built package may import)                                    |
 | [`docs/`](docs/)                                   | `viewer.webp`, the picture above                                                                                                               |
 
@@ -172,7 +172,7 @@ building), then a gzip stream with the height grid (`gw × gw` uint16, quantised
 over the tile's own z range) and every footprint ring (uint16 pairs, tile-local).
 `roads.bin` uses the same layout for the street graph. The full description is
 at the top of [`cdmx_lidar/tiles.py`](cdmx_lidar/tiles.py) and
-[`scripts/bake-roads.py`](scripts/bake-roads.py); `src/solid/tileLoader.ts` and
+[`scripts/bake-roads.py`](scripts/bake-roads.py); `src/wire/tileLoader.ts` and
 `src/wire/roads.ts` are the readers.
 
 ## The viewer
@@ -201,8 +201,6 @@ Two entry points, so a page pays for three.js only when it draws:
 | `@alberthiggs/ciudad-viewer/canvas` | `CityCanvas` (default export): the wireframe stage, driven by the store                             | yes      |
 
 The two share chunks, so the store is one instance wherever it is imported from.
-(`./survey` is a legacy export kept while pages that predate this viewer still
-import it; it is not documented here.)
 
 ### A page around the stage
 
@@ -349,7 +347,7 @@ Node 22 ([`.nvmrc`](.nvmrc)).
 ```bash
 npm install
 npm run build        # tsup → dist/
-npm run check:dist   # the root entry has no three.js, the canvas no R3F, one store
+npm run check:dist   # the root entry has no three.js, one store
 npm test             # vitest: geometry, camera maths, traffic, decoders
 npm run typecheck
 npm run lint

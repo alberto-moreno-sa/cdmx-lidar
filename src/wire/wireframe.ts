@@ -1,16 +1,15 @@
 /**
  * wire/wireframe.ts — Buildings and ground as line segments.
  *
- * The solid viewer (city/geometry.ts) triangulates walls and roofs. This hero
- * draws only the edges: each footprint ring becomes its base ring, its roof
- * ring and one vertical per vertex, which is three segments a vertex and
- * nothing else. A whole tile is one `LineSegments` draw call, and the entire
- * corridor stays well under a million vertices.
+ * The city as its edges, not its surfaces: each footprint ring becomes its
+ * base ring, its roof ring and one vertical per vertex, which is three
+ * segments a vertex and nothing else. A whole tile is one `LineSegments` draw
+ * call, and the entire corridor stays well under a million vertices.
  *
  * Pure functions over typed arrays — no three.js import — so they run under
  * Node for tests and could move to a worker without change.
  */
-import type { ParsedTile } from "../solid/tileLoader";
+import type { ParsedTile } from "./tileLoader";
 
 export interface WireBuffers {
   /** [x,y,z] per vertex, two vertices per segment */
@@ -81,9 +80,9 @@ class WireWriter {
 /**
  * Edges of every building in the tile, in tile-local metres with Z up.
  *
- * Colour follows measured height — the value this project recovers — on the
- * same 0.45 exponent the solid viewer uses, since the distribution is skewed:
- * median 12 m against a 240 m maximum.
+ * Colour follows measured height — the value this project recovers — on a
+ * 0.45 exponent, since the distribution is skewed: median 12 m against a
+ * 240 m maximum.
  */
 export function buildingEdges(
   tile: ParsedTile,
