@@ -323,4 +323,9 @@ only attribution, but if you redistribute the derived _data_ it must stay ODbL.
 
 ## Licence
 
-Code under MIT. The data it downloads is governed by the licences above.
+Copyright © 2026 Alberto Moreno.
+
+Code under the GNU General Public License, version 2 only ([LICENSE](LICENSE)),
+the licence the Linux kernel uses; the npm package declares `GPL-2.0-only`. The
+data, whether downloaded by the pipeline or shipped under `data/city/`, stays
+under the terms above (INEGI's Términos de Libre Uso and ODbL).
