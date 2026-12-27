@@ -1,7 +1,7 @@
 # cdmx-lidar
 
 Paseo de la Reforma, Mexico City, measured from public LiDAR and drawn as a
-wireframe city in the browser.
+wireframe city in the browser, for [alberthiggs.com](https://alberthiggs.com).
 
 ![The wireframe viewer at station 00: the Ángel de la Independencia ahead, the towers of Reforma closing the view, simulated traffic on the streets](docs/viewer.webp)
 
@@ -27,24 +27,18 @@ Three things live here, and they meet in `data/city/`:
 - **The viewer** (TypeScript, [`src/`](src/)), the npm package
   `@alberthiggs/ciudad-viewer`: the wireframe engine driven by scroll, its React
   bindings, the HUD and the landmark labels, the Ángel and the Diana in wire,
-  simulated traffic, a frame with orbit and zoom controls, and the solid flyover
-  with its own timeline.
-
-Built for [alberthiggs.com](https://alberthiggs.com): the solid flyover is live
-at [/lab/survey](https://alberthiggs.com/lab/survey); the wireframe page and its
-full-screen viewer ship with the site's next release.
+  simulated traffic, and a frame with orbit, tilt and zoom controls.
 
 ## Layout
 
 | Path                                               | What                                                                                                                                           |
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`cdmx_lidar/`](cdmx_lidar/)                       | the pipeline: `inegi.py` (sheets, downloads, rasters), `overture.py` (footprints), `heights.py` (measuring), `tiles.py` (packing, wire format) |
-| [`build.py`](build.py), [`preview.py`](preview.py) | run the pipeline end to end; render the tiles to a PNG without a browser                                                                       |
+| [`build.py`](build.py), [`preview.py`](preview.py) | run the pipeline end to end; read the tiles back and draw them, as a decode check without a browser                                            |
 | [`data/city/`](data/city/)                         | the built tiles, `index.json`, `roads.bin` and the stills: committed, and shipped in the package                                               |
-| [`src/`](src/)                                     | the viewer: the `index`, `canvas` and `survey` entries, `wire/` (the wireframe engine), `solid/` (the flyover), `hooks/`                       |
+| [`src/`](src/)                                     | the viewer: the `index` and `canvas` entries, `wire/` (the engine and its React bindings), the tile decoder, `hooks/`                          |
 | [`scripts/`](scripts/)                             | `bake-roads.py` (OpenStreetMap streets → `roads.bin`), `check-dist.mjs` (what the built package may import)                                    |
-| [`docs/`](docs/)                                   | `viewer.webp` (the viewer, above) and `preview.png` (the pipeline's own render, below)                                                         |
-| [`CHANGELOG.md`](CHANGELOG.md)                     | what each release changed, back to the pipeline's first commit                                                                                 |
+| [`docs/`](docs/)                                   | `viewer.webp`, the picture above                                                                                                               |
 
 ## Quick start
 
@@ -71,10 +65,6 @@ python preview.py --out preview.png  # a look at the tiles without a browser
 See [The pipeline](#the-pipeline) for what runs, and what to expect.
 
 ## The pipeline
-
-![Extruded buildings along Paseo de la Reforma, coloured by measured height](docs/preview.png)
-
-_Rendered by `preview.py` straight from the built tiles: no browser involved._
 
 ### How it works
 
@@ -199,19 +189,20 @@ up in `node_modules`.
 }
 ```
 
-Peer dependencies: `react` and `react-dom` 19, `three` 0.185. `@react-three/fiber` 9 and `@react-three/drei` 10 are optional and only needed by the `./survey` entry.
+Peer dependencies: `react` and `react-dom` 19, `three` 0.185.
 
 ### Entries
 
-Three entry points, so a page pays for three.js only when it draws:
+Two entry points, so a page pays for three.js only when it draws:
 
-| Import                              | What                                                                                                | three.js  |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------- | --------- |
-| `@alberthiggs/ciudad-viewer`        | store and hooks, `Hud`, `LandmarkLabels`, `StaticCity`, `useScrollDrive`, `useVeilHole`, pure maths | no        |
-| `@alberthiggs/ciudad-viewer/canvas` | `CityCanvas` (default export): the wireframe stage, driven by the store                             | yes       |
-| `@alberthiggs/ciudad-viewer/survey` | `CityViewer` (default export): the solid flyover with timeline, hover picking and tile cache        | yes + R3F |
+| Import                              | What                                                                                                | three.js |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------- | -------- |
+| `@alberthiggs/ciudad-viewer`        | store and hooks, `Hud`, `LandmarkLabels`, `StaticCity`, `useScrollDrive`, `useVeilHole`, pure maths | no       |
+| `@alberthiggs/ciudad-viewer/canvas` | `CityCanvas` (default export): the wireframe stage, driven by the store                             | yes      |
 
-The three share chunks, so the store is one instance wherever it is imported from.
+The two share chunks, so the store is one instance wherever it is imported from.
+(`./survey` is a legacy export kept while pages that predate this viewer still
+import it; it is not documented here.)
 
 ### A page around the stage
 
@@ -241,7 +232,7 @@ export function Page() {
   const load = useLoadState();
   // Scroll progress drives the camera; `holdId` names a pinned section
   // (a tall track with a sticky stage) where the camera holds instead.
-  useScrollDrive({ holdId: "taco" });
+  useScrollDrive({ holdId: "pinned" });
   const live = webgl === true && !load.lost;
 
   return (
@@ -270,14 +261,6 @@ export function Page() {
 
 The camera flies 50 stations down the avenue, 1.8 km from north-east of the
 Ángel to the Castillo de Chapultepec, as the page scrolls. `useVeilHole(ref, enabled)` cuts the element under `ref` out of the veil while it is on screen and hands the camera to the viewer (`ciudadStore.activateViewer()`), which is how a frame in the middle of a page shows the live city; inside that frame `nudge` and `keyNudge` move it a station back or forward, turn, tilt and zoom, from buttons or the keyboard. `ciudadStore.setFocus(0–1)` dims the wire while something else has the page's attention (`cityDim`).
-
-### The solid viewer
-
-```tsx
-const CityViewer = lazy(() => import("@alberthiggs/ciudad-viewer/survey"));
-```
-
-Self-contained: fetches the index, streams tiles through a memory-bounded LRU cache, flies the corridor on its own timeline, names the building under the cursor. Mount it only on the client (it needs WebGL).
 
 ### Fallbacks
 
@@ -308,7 +291,7 @@ A cross-origin host needs CORS on the files and the host in the page's `connect-
 | `still-{1000,1600,2400}.webp`    | the live stage at station 00 (over the avenue, the Ángel mid-frame), landscape, for browsers without hardware WebGL 2 or with reduced motion (`StaticCity`)                                                                        |
 | `still-portrait-{720,1080}.webp` | the same view framed for a phone                                                                                                                                                                                                   |
 
-The tiles and `index.json` are what `build.py` writes here by default (see [Running it](#running-it)); a rebuild leaves `roads.bin` and the stills alone, and an unchanged area comes back byte for byte. `index.json` also carries the pipeline's own flight line and attribution string: the solid viewer follows that line, while the wire viewer takes only the ground level and builds its own down the avenue.
+The tiles and `index.json` are what `build.py` writes here by default (see [Running it](#running-it)); a rebuild leaves `roads.bin` and the stills alone, and an unchanged area comes back byte for byte. `index.json` also carries the pipeline's own flight line and attribution string; the viewer takes only the ground level from it and builds its own line down the avenue.
 
 #### Regenerating `roads.bin`
 
@@ -349,8 +332,6 @@ cwebp -q 82 -resize 720 0 portrait.png -o still-portrait-720.webp
 }
 ```
 
-The solid viewer uses inline styles and needs nothing.
-
 ## Development
 
 ### The pipeline
@@ -382,18 +363,8 @@ same number, and a consumer pins the tag.
 
 1. `npm version X.Y.Z --no-git-tag-version`, and the same number in
    `cdmx_lidar/__init__.py`.
-2. Move the `Unreleased` notes of [`CHANGELOG.md`](CHANGELOG.md) under the
-   version.
-3. `git tag -a vX.Y.Z -m "…"`, then `git push origin main vX.Y.Z`.
-4. Point the consumer's `package.json` at the new tag.
-
-## History
-
-The pipeline was written in July 2026. The viewer grew inside
-[alberthiggs.com](https://github.com/alberto-moreno-sa/alberthiggs.com), was
-extracted into its own package in December 2026, and from v0.3.0 is released
-from here, next to the pipeline that measures what it draws. The details are in
-[`CHANGELOG.md`](CHANGELOG.md).
+2. `git tag -a vX.Y.Z -m "…"`, then `git push origin main vX.Y.Z`.
+3. Point the consumer's `package.json` at the new tag.
 
 ## Data sources and attribution
 

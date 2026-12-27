@@ -3,7 +3,7 @@
 //   1. the root entry's import graph reaches neither `three` nor `@react-three/*`,
 //      so a page can render the HUD and the store without the renderer;
 //   2. the canvas entry's graph reaches no `@react-three/*` (that is the
-//      survey entry's optional peer);
+//      legacy survey entry's optional peer);
 //   3. `ciudadStore` is defined in exactly one file, so the HUD, the frame and
 //      the lazily loaded canvas all read and write the same store.
 import { readFileSync, readdirSync } from "node:fs";

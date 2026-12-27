@@ -6,9 +6,9 @@
  *
  * This entry has no three.js in it: the store, the hooks, the HUD and the
  * labels, the still picture and the pure maths a page needs around the
- * stage. The stage itself is `@alberthiggs/ciudad-viewer/canvas` and the
- * solid flyover `@alberthiggs/ciudad-viewer/survey`, both meant for
- * `lazy(() => import(...))`.
+ * stage. The stage itself is `@alberthiggs/ciudad-viewer/canvas`, meant for
+ * `lazy(() => import(...))`. (`./survey` is a legacy entry, kept while pages
+ * that predate this viewer still import it.)
  */
 export { setCityDataBase, getCityDataBase, cityDataUrl } from "./data";
 export { useWebGL } from "./hooks/useWebGL";
