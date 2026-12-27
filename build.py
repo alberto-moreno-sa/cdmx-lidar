@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Run the whole pipeline for an area of interest.
 
-    python build.py --bbox -99.200 19.415 -99.155 19.440 --out tiles
+    python build.py                                   # Reforma–Chapultepec, into data/city/
+    python build.py --bbox -99.200 19.415 -99.155 19.440 --out somewhere-else
 
-Downloads are cached under --work, so re-running only redoes the cheap steps.
+By default the tiles land in data/city/, where the viewer package ships them
+from. Downloads are cached under --work, so re-running only redoes the cheap steps.
 """
 from __future__ import annotations
 
@@ -24,7 +26,8 @@ def main() -> None:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--bbox", nargs=4, type=float, metavar=("W", "S", "E", "N"),
                     default=DEFAULT_BBOX, help="area of interest in WGS84 degrees")
-    ap.add_argument("--out", default="tiles", help="output directory for tiles")
+    ap.add_argument("--out", default="data/city",
+                    help="output directory for tiles (default: where the viewer package ships them)")
     ap.add_argument("--work", default="work", help="cache for downloads")
     ap.add_argument("--tile", type=float, default=500.0, help="tile size, metres")
     ap.add_argument("--grid", type=float, default=3.0, help="tile height-grid step, metres")

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render a PNG straight from the built tiles — a check that does not need a browser.
 
-    python preview.py --tiles tiles --out preview.png
+    python preview.py --tiles data/city --out preview.png
 
 Reads the tiles back through the documented wire format and draws the extruded
 buildings with a painter's algorithm, so it exercises the decode path as well as
@@ -71,7 +71,7 @@ def ramp(t: float) -> tuple[int, int, int]:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--tiles", default="tiles")
+    ap.add_argument("--tiles", default="data/city")
     ap.add_argument("--out", default="preview.png")
     ap.add_argument("--size", nargs=2, type=int, default=(1600, 900))
     ap.add_argument("--station", type=int, default=8, help="camera station along the flight path")

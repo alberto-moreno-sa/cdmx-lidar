@@ -99,8 +99,9 @@ The rest of the distribution is what you would expect of the neighbourhood:
 ```bash
 pip install -r requirements.txt
 
-# Defaults to Reforma–Chapultepec.
-python build.py --out tiles
+# Defaults to Reforma–Chapultepec, written to data/city/, where the viewer
+# package ships the tiles from.
+python build.py
 
 # Anywhere else INEGI has flown at 1.5 m:
 python build.py --bbox -99.145 19.425 -99.125 19.442 --out centro
@@ -121,7 +122,7 @@ area rebuilds to identical files.
 To check the output without a browser:
 
 ```bash
-python preview.py --tiles tiles --out preview.png
+python preview.py --out preview.png   # reads data/city/ unless --tiles says otherwise
 ```
 
 That reads the tiles back through the documented format, so it exercises the
@@ -241,7 +242,7 @@ A cross-origin host needs CORS on the files and the host in the page's `connect-
 | `still-{1000,1600,2400}.webp`    | the live stage at station 00 (over the avenue, the Ángel mid-frame), landscape, for browsers without hardware WebGL 2 or with reduced motion (`StaticCity`)                                                                        |
 | `still-portrait-{720,1080}.webp` | the same view framed for a phone                                                                                                                                                                                                   |
 
-The tiles and `index.json` are the pipeline's output (see [Running it](#running-it)); copy a fresh build here.
+The tiles and `index.json` are what `build.py` writes here by default (see [Running it](#running-it)); a rebuild leaves `roads.bin` and the stills alone, and an unchanged area comes back byte for byte. `index.json` also carries the pipeline's own flight line and attribution string: the solid viewer follows that line, while the wire viewer takes only the ground level and builds its own down the avenue.
 
 #### Regenerating `roads.bin`
 
