@@ -1,5 +1,5 @@
 /**
- * city/CityViewer.tsx — The Reforma-Chapultepec flyover.
+ * solid/CityViewer.tsx — The Reforma-Chapultepec flyover.
  *
  * Streams city tiles around the camera through a memory-bounded LRU cache while
  * the timeline walks 50 stations along the corridor. Buildings are extruded from

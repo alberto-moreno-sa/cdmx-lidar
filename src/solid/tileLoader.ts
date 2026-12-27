@@ -1,5 +1,5 @@
 /**
- * city/tileLoader.ts — Fetch + decode one city tile.
+ * solid/tileLoader.ts — Fetch + decode one city tile.
  *
  * A tile holds a ground+canopy height grid and the buildings whose centroid
  * falls inside it. Both come from the same gzip stream: the grid as row-major

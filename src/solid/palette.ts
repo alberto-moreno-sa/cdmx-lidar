@@ -1,5 +1,5 @@
 /**
- * city/palette.ts — Colour ramps and UI chrome for the city viewer.
+ * solid/palette.ts — Colour ramps and UI chrome for the city viewer.
  *
  * Buildings are tinted by measured height because that is the value this
  * project recovers from the LiDAR; the ramp is the legend. Terrain and canopy

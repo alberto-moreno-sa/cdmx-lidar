@@ -1,5 +1,5 @@
 /**
- * ciudad/ciudadStore.ts — Scroll progress, the viewer and load state, outside
+ * wire/ciudadStore.ts — Scroll progress, the viewer and load state, outside
  * React.
  *
  * The scroll listener writes progress here on every frame and the canvas
@@ -47,7 +47,7 @@ export interface PointerState {
   ny: number;
 }
 
-/** Where station 04's frame is on screen, in viewport pixels; null while it is not. */
+/** Where the viewer frame is on screen, in viewport pixels; null while it is not. */
 export interface FrameRect {
   left: number;
   top: number;
@@ -92,7 +92,7 @@ const listeners = new Set<Listener>();
 
 let progress = 0;
 let station = 0;
-/** 0–1: how far station 05 has the scanner on the taco (see tacoScan.ts). */
+/** 0–1: how far the page has something of its own in focus (`setFocus`); dims the wire. */
 let focus = 0;
 let path: FlightPath | null = null;
 let load: LoadState = INITIAL_LOAD;
@@ -141,7 +141,7 @@ export const ciudadStore = {
   getFlightT: flightT,
   getFocus: () => focus,
   /**
-   * Written by station 05 on every frame of its track and read by the canvas
+   * Written by the page on every frame while it holds the focus, and read by the canvas
    * inside its own loop, like progress; nothing in React subscribes to it.
    */
   setFocus(next: number) {

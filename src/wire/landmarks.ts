@@ -1,5 +1,5 @@
 /**
- * ciudad/landmarks.ts — The towers of Reforma the viewer names, and its two
+ * wire/landmarks.ts — The towers of Reforma the viewer names, and its two
  * monuments.
  *
  * The tiles carry Overture's building names, so a tower is found in the

@@ -1,12 +1,12 @@
 /**
- * ciudad/CityCanvas.tsx — The measured city, as wire, driven by scroll.
+ * wire/CityCanvas.tsx — The measured city, as wire, driven by scroll.
  *
  * Client-only. Streams the CDMX LiDAR tiles (77 × ~50 KB under
  * `/data/city/`) nearest-first around the camera, turns each into two
  * `LineSegments` — building edges and a sparse ground wire — and flies a camera
  * along the 50 flight stations as the page scrolls. Nothing blocks: the HTML
  * is already on screen, the reference grid draws on the first frame, and each
- * tile fades in as it lands. While station 04's frame is on screen the
+ * tile fades in as it lands. While the viewer frame is on screen the
  * camera is the viewer's instead (ciudadStore, viewer.ts): its playhead, its
  * orbit, and the corridor eased back to the centre of the screen. The same
  * footprints then also get glass faces (volumes.ts), the towers the tiles
@@ -480,7 +480,7 @@ export default function CityCanvas() {
     // On wide screens the copy sits on the left; render the left part of a
     // wider frame so the avenue's vanishing point lands right of centre.
     // While the viewer has the camera the widening eases to 1 (see the loop)
-    // and the view's centre moves to the centre of station 04's frame, so
+    // and the view's centre moves to the centre of the viewer frame, so
     // the window looks where the camera looks: on a phone the frame covers
     // half the screen's height, and without this it would only ever see the
     // ground half of the view.
@@ -850,7 +850,7 @@ export default function CityCanvas() {
         startTraffic(state.roads, now);
 
       if (state.path) {
-        // While its frame is on screen, station 04's viewer owns the camera:
+        // While its frame is on screen, the viewer owns the camera:
         // its playhead instead of the scroll, orbited by hand (viewer.ts).
         // The damping below carries the camera between the two without a cut.
         let viewer = ciudadStore.getViewer();
@@ -906,7 +906,7 @@ export default function CityCanvas() {
         dirty = true;
       }
 
-      // Station 05 dims the wire while the taco is in focus. A new dim
+      // The page's focus (`setFocus`) dims the wire. A new dim
       // restyles every tile; otherwise only the ones still fading in.
       const dim = cityDim(ciudadStore.getFocus());
       const redim = dim !== appliedDim;
@@ -928,7 +928,7 @@ export default function CityCanvas() {
 
       // The traffic moves every frame; with reduced motion it is placed
       // once, when it lands, and stays. It fades in with the tiles' easing
-      // and dims with them for the taco.
+      // and dims with them when the page takes the focus.
       const traffic = state.traffic;
       if (traffic) {
         if (!reducedMotion.matches) {

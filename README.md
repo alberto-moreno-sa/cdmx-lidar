@@ -19,6 +19,19 @@ The tiles the pipeline writes are committed under [`data/city/`](data/city/)
 and shipped inside the package, so one checkout holds the measurements, the
 code that draws them and the data they meet in.
 
+## Layout
+
+| Path                                               | What                                                                                                                                           |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`cdmx_lidar/`](cdmx_lidar/)                       | the pipeline: `inegi.py` (sheets, downloads, rasters), `overture.py` (footprints), `heights.py` (measuring), `tiles.py` (packing, wire format) |
+| [`build.py`](build.py), [`preview.py`](preview.py) | run the pipeline end to end; render the tiles to a PNG without a browser                                                                       |
+| [`data/city/`](data/city/)                         | the built tiles, `index.json`, `roads.bin` and the stills: committed, and shipped in the package                                               |
+| [`src/`](src/)                                     | the viewer: the `index`, `canvas` and `survey` entries, `wire/` (the wireframe engine), `solid/` (the flyover), `hooks/`                       |
+| [`scripts/`](scripts/)                             | `bake-roads.py` (OpenStreetMap streets → `roads.bin`), `check-dist.mjs` (what the built package may import)                                    |
+| [`docs/`](docs/)                                   | `preview.png`, the picture above                                                                                                               |
+
+Releases are git tags, `vX.Y.Z`, and follow the npm package's version; a consumer pins one.
+
 ![Extruded buildings along Paseo de la Reforma, coloured by measured height](docs/preview.png)
 
 _Rendered by `preview.py` straight from the built tiles — no browser involved._

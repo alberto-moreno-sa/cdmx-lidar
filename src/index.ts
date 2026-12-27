@@ -1,6 +1,9 @@
 /**
  * @alberthiggs/ciudad-viewer — the measured city.
  *
+ * The viewer half of the cdmx-lidar repository: the tiles it streams are
+ * written by the Python pipeline in `cdmx_lidar/` and shipped in `data/city/`.
+ *
  * This entry has no three.js in it: the store, the hooks, the HUD and the
  * labels, the still picture and the pure maths a page needs around the
  * stage. The stage itself is `@alberthiggs/ciudad-viewer/canvas` and the

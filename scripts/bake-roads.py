@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-bake-roads.py — The corridor's streets, for the traffic in /lab/ciudad.
+bake-roads.py — The corridor's streets, for the viewer's simulated traffic
+(``src/wire/traffic.ts``).
 
 Takes the OpenStreetMap ways inside the LiDAR tile grid (Overpass JSON), cuts
 them into a graph of edges between junctions, puts each vertex on the LiDAR
@@ -66,7 +67,7 @@ def overpass(query: str, dest: Path) -> dict:
     if dest.exists():
         return json.loads(dest.read_text())
     body = urllib.parse.urlencode({"data": query}).encode()
-    req = urllib.request.Request(OVERPASS, body, {"User-Agent": "alberthiggs.com lab/ciudad bake"})
+    req = urllib.request.Request(OVERPASS, body, {"User-Agent": "cdmx-lidar bake-roads (github.com/alberto-moreno-sa/cdmx-lidar)"})
     with urllib.request.urlopen(req, timeout=300) as res:
         raw = res.read()
     dest.write_bytes(raw)

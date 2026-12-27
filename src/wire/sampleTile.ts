@@ -1,10 +1,10 @@
 /**
- * ciudad/sampleTile.ts — A deterministic stand-in for one real city tile.
+ * wire/sampleTile.ts — A deterministic stand-in for one real city tile.
  *
- * The real data is the CDMX LiDAR project: 12,414 Overture footprints along
- * Paseo de la Reforma, each with a height measured off INEGI's 1.5 m LiDAR
- * surface, packed as 77 tiles of ~50 KB (3.9 MB in all) under
- * `public/data/city/` and decoded by `city/tileLoader.ts`. This module exists
+ * The real data is built by the pipeline in `cdmx_lidar/`: 12,414 Overture
+ * footprints along Paseo de la Reforma, each with a height measured off
+ * INEGI's 1.5 m LiDAR surface, packed as 77 tiles of ~50 KB (3.9 MB in all)
+ * under `data/city/` and decoded by `solid/tileLoader.ts`. This module exists
  * for when that data is not reachable — the index fetch fails, a test runs
  * under Node, a Storybook has no network — and produces something with the same
  * shape (`ParsedTile`) so every consumer downstream is indifferent to which one

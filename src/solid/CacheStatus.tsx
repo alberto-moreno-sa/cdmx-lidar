@@ -1,5 +1,5 @@
 /**
- * city/CacheStatus.tsx — Live readout of the tile cache budget.
+ * solid/CacheStatus.tsx — Live readout of the tile cache budget.
  *
  * Subscribes to the cache's own event stream rather than polling, and turns the
  * bar red past the soft-warn threshold so eviction pressure is visible while

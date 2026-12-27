@@ -39,7 +39,7 @@ const holdFor = (
  * A passive listener plus requestAnimationFrame is the whole scroll library:
  * the browser batches wheel events, we coalesce them to one store write, and
  * the canvas picks the value up in its own loop. `holdId` names the pinned
- * section where the camera holds (on alberthiggs.com, the taco's station);
+ * section where the camera holds (a tall track with a sticky stage);
  * without it, or without the element, the flight is plain.
  */
 export const useScrollDrive = ({ holdId }: { holdId?: string } = {}): void => {

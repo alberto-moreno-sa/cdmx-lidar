@@ -1,5 +1,5 @@
 /**
- * city/cityStore.ts — Tiny external store for viewer state.
+ * solid/cityStore.ts — Tiny external store for viewer state.
  *
  * Built on useSyncExternalStore rather than Context so that the per-frame work
  * (raycasting, the flight loop) can publish without re-rendering the tree: each

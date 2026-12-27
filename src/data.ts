@@ -3,9 +3,9 @@
  *
  * Everything the viewer fetches — `index.json`, the `t_{x}_{y}.bin` tiles,
  * `roads.bin` and the still pictures — sits under one base URL. It defaults
- * to `/data/city`, the path alberthiggs.com has always served the tiles
- * from; a consumer that hosts them elsewhere (a bucket, a CDN) sets the base
- * once, before the first component mounts.
+ * to `/data/city`, mirroring this repository's `data/city/`, which a page
+ * serves at that path; a consumer that hosts the files elsewhere (a bucket,
+ * a CDN) sets the base once, before the first component mounts.
  */
 let base = "/data/city";
 

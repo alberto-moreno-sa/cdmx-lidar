@@ -1,5 +1,5 @@
 /**
- * ciudad/wireframe.ts — Buildings and ground as line segments.
+ * wire/wireframe.ts — Buildings and ground as line segments.
  *
  * The solid viewer (city/geometry.ts) triangulates walls and roofs. This hero
  * draws only the edges: each footprint ring becomes its base ring, its roof

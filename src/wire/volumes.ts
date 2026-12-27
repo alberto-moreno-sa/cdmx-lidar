@@ -1,5 +1,5 @@
 /**
- * ciudad/volumes.ts — Buildings as glass, for station 04's viewer.
+ * wire/volumes.ts — Buildings as glass, for the viewer frame.
  *
  * The wire (wireframe.ts) is the page's look. Inside the viewer's frame the
  * same footprints also get faces: walls and roofs as one merged mesh a tile,

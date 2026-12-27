@@ -1,5 +1,5 @@
 /**
- * ciudad/geojson.ts — The hero, as a point on the map.
+ * wire/geojson.ts — The hero, as a point on the map.
  *
  * This is what the page falls back to when it cannot (or should not) draw the
  * city: `prefers-reduced-motion`, no WebGL, or no JavaScript at all. It is also

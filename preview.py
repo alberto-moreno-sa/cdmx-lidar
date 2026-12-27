@@ -5,7 +5,7 @@
 
 Reads the tiles back through the documented wire format and draws the extruded
 buildings with a painter's algorithm, so it exercises the decode path as well as
-the geometry. If this looks right, a WebGL viewer fed the same tiles will too.
+the geometry. If this looks right, the viewer in ``src/`` fed the same tiles will too.
 """
 from __future__ import annotations
 

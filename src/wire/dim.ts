@@ -2,8 +2,9 @@
  * wire/dim.ts — How far the city steps back while something else has the
  * page's focus.
  *
- * The store carries a `focus` of 0–1 (on alberthiggs.com the taco's scanner
- * raises it while its station is pinned); CityCanvas reads it every frame and
+ * The store carries a `focus` of 0–1 (a page raises it while something of
+ * its own, say a pinned section, has the visitor's attention); CityCanvas
+ * reads it every frame and
  * scales the edge and ground opacities by this factor.
  */
 import { clamp01 } from "./viewer";

@@ -1,4 +1,7 @@
-"""Pack the measured city into streaming tiles for a web viewer.
+"""Pack the measured city into streaming tiles for the viewer in ``src/``.
+
+The tiles land in ``data/city/`` by default (``build.py --out``), where the npm
+package ships them from; ``src/solid/tileLoader.ts`` decodes them in the browser.
 
 Each tile carries two things:
 

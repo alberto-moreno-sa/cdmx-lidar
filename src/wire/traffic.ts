@@ -1,5 +1,5 @@
 /**
- * ciudad/traffic.ts — Cars, Metrobús, cyclists and people on the streets.
+ * wire/traffic.ts — Cars, Metrobús, cyclists and people on the streets.
  *
  * A simulation, not a measurement: agents are spread over the OpenStreetMap
  * graph (roads.ts) by length and class, each with a speed drawn for its

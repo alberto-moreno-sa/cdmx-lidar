@@ -1,5 +1,5 @@
 /**
- * city/useFlightControls.ts — Free-flight keyboard navigation over the city.
+ * solid/useFlightControls.ts — Free-flight keyboard navigation over the city.
  *
  * OrbitControls alone only lets you circle a fixed point: you can look at the
  * spot the timeline chose, but not travel anywhere else. This moves the camera

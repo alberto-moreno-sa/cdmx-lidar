@@ -1,5 +1,5 @@
 /**
- * ciudad/avenue.ts — Paseo de la Reforma itself, as a line, and the flight
+ * wire/avenue.ts — Paseo de la Reforma itself, as a line, and the flight
  * down it.
  *
  * The page opens over the avenue and flies it: the camera on its axis, the

@@ -1,5 +1,5 @@
 /**
- * city/BuildingTooltip.tsx — Readout for the building under the cursor.
+ * solid/BuildingTooltip.tsx — Readout for the building under the cursor.
  *
  * Shows what was measured rather than what was downloaded: the height comes
  * from the LiDAR surface minus terrain, and the floor count is derived from it,

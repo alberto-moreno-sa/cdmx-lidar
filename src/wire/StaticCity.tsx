@@ -1,5 +1,5 @@
 /**
- * ciudad/StaticCity.tsx — The city as a picture, for a browser that cannot
+ * wire/StaticCity.tsx — The city as a picture, for a browser that cannot
  * draw it.
  *
  * A capture of the live stage at station 00 — the hero's own view, up the
@@ -11,8 +11,9 @@
  * two. Decorative: the copy carries the content, and the stage names the
  * picture.
  *
- * To regenerate after a change to the look: load /lab/ciudad at 2400×1350
- * and at 1080×1920, wait for the tiles and the traffic, hide everything but
+ * To regenerate after a change to the look (the README's "Regenerating the
+ * stills"): load a page with the live stage at 2400×1350 and at 1080×1920,
+ * wait for the tiles and the traffic, hide everything but
  * the canvas (the veil included, it is applied again on top of this
  * picture) and capture the canvas; encode with cwebp at 2400, 1600 and
  * 1000 px wide, and at 1080 and 720.

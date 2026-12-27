@@ -1,5 +1,5 @@
 /**
- * city/TileCache.ts — Memory-bounded LRU cache of decoded, GPU-ready tiles.
+ * solid/TileCache.ts — Memory-bounded LRU cache of decoded, GPU-ready tiles.
  *
  * Lives outside React on purpose: it owns fetches, deduplicates in-flight
  * requests, builds the BufferGeometries once, and evicts by least-recent use

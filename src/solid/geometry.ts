@@ -1,5 +1,5 @@
 /**
- * city/geometry.ts — Turn a decoded tile into two BufferGeometries.
+ * solid/geometry.ts — Turn a decoded tile into two BufferGeometries.
  *
  * One tile becomes exactly two draw calls: a terrain/canopy mesh from the height
  * grid, and a single merged mesh holding every building in the tile. Merging

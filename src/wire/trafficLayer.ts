@@ -1,5 +1,5 @@
 /**
- * ciudad/trafficLayer.ts — The streets and the traffic on them, in one group.
+ * wire/trafficLayer.ts — The streets and the traffic on them, in one group.
  *
  * The streets are a static `LineSegments` of every edge in the graph, in the
  * wire's dim cyan and barely there: enough that the movement reads as

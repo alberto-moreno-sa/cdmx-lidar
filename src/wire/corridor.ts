@@ -1,12 +1,13 @@
 /**
- * ciudad/corridor.ts — Where the camera is for a given scroll position.
+ * wire/corridor.ts — Where the camera is for a given scroll position.
  *
  * The flight line is built in avenue.ts: 50 stations 37 m apart down the
  * centreline of Paseo de la Reforma, in EPSG:6369 metres, heading south-west
  * from north-east of the Ángel to the Castillo de Chapultepec (the ground
- * reference comes from `public/data/city/index.json`). Scroll progress 0→1
- * walks that line end to end, except through the taco's pinned stretch,
- * where the flight all but holds (see `flightProgress`). All of the maths
+ * reference comes from `data/city/index.json`). Scroll progress 0→1 walks
+ * that line end to end, except through a pinned stretch of the page (the
+ * `holdId` of `useScrollDrive`), where the flight all but holds (see
+ * `flightProgress`). All of the maths
  * lives here, with no DOM or three.js, so it is testable and the canvas only
  * has to copy numbers into vectors.
  */
@@ -62,8 +63,9 @@ export const scrollProgress = (
 };
 
 /**
- * A stretch of scrollY where the flight nearly stands still: the taco's
- * pinned 150vh, where the taco is the protagonist and the city only drifts.
+ * A stretch of scrollY where the flight nearly stands still: a pinned
+ * section of the page (`useScrollDrive`'s `holdId`) that is the protagonist
+ * while the city only drifts.
  */
 export interface Hold {
   /** scrollY where the stretch begins */

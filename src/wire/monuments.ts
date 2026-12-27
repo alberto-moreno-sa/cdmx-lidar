@@ -1,5 +1,5 @@
 /**
- * ciudad/monuments.ts — The Ángel de la Independencia and the Diana
+ * wire/monuments.ts — The Ángel de la Independencia and the Diana
  * Cazadora as wire, to scale.
  *
  * Neither is a building, so neither is in the tiles; they are drawn here

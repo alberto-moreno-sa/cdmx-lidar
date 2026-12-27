@@ -1,5 +1,5 @@
 /**
- * ciudad/roads.ts — The corridor's streets, decoded from `roads.bin`.
+ * wire/roads.ts — The corridor's streets, decoded from `roads.bin`.
  *
  * `scripts/bake-roads.py` cuts the OpenStreetMap ways inside the tile grid
  * into a graph of edges between junctions and sets each vertex on the LiDAR

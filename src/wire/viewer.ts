@@ -1,11 +1,11 @@
 /**
- * ciudad/viewer.ts — The maths of station 04's viewer.
+ * wire/viewer.ts — The maths of the viewer frame: orbit, playhead, nudges.
  *
  * Inside the frame the camera that flies the page can be taken by hand: the
  * flight's pose for a point on the line is orbited around its own target
  * (`orbitPose`), the playhead walks the line in real time (`advancePlayhead`)
  * and the stage veil opens over the frame (`holePolygon`). Pure functions, no
- * DOM or three.js, so the canvas, the station and vitest agree on every
+ * DOM or three.js, so the canvas, the frame and vitest agree on every
  * number.
  */
 import { CAMERA, stationIndex, type Pose, type Vec3 } from "./corridor";

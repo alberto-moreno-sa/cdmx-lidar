@@ -1,5 +1,5 @@
 /**
- * city/Timeline.tsx — Scrubber over the 50 flight stations along Reforma.
+ * solid/Timeline.tsx — Scrubber over the 50 flight stations along Reforma.
  *
  * Clicking or dragging the track seeks; space toggles playback. The track is a
  * plain div rather than an <input type=range> so that the tick marks can show
