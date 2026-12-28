@@ -5,6 +5,7 @@ import {
   useTraffic,
 } from "./ciudadStore";
 import { stationAt } from "./corridor";
+import { cx } from "../cx";
 import { formatMetres } from "./geojson";
 
 /** Stations in index.json; shown before the client has fetched it. */
@@ -26,10 +27,17 @@ const figure = (n: number): string => n.toLocaleString("en-US");
 export const Hud = ({
   lines,
   still = false,
+  className,
 }: {
   /** The fixed lines at the top: the facts the consumer wants read first. */
   lines: readonly string[];
   still?: boolean;
+  /**
+   * Added after the readout's own classes. The page uses it to pin the
+   * readout to the top of the hero on narrow screens (`max-lg:absolute`),
+   * where it would otherwise sit over the text that scrolls under it.
+   */
+  className?: string;
 }) => {
   const station = useStation();
   const path = useFlightPath();
@@ -52,7 +60,10 @@ export const Hud = ({
   return (
     <aside
       aria-label="Corridor readout"
-      className="pointer-events-none fixed right-4 top-12 z-20 max-w-[min(92vw,36rem)] text-right font-mono text-[9px] uppercase leading-relaxed tracking-[0.1em] text-accent/80 sm:right-6 sm:top-6 sm:text-[11px] sm:tracking-[0.14em]"
+      className={cx(
+        "pointer-events-none fixed right-4 top-12 z-20 max-w-[min(92vw,36rem)] text-right font-mono text-[9px] uppercase leading-relaxed tracking-[0.1em] text-accent/80 sm:right-6 sm:top-6 sm:text-[11px] sm:tracking-[0.14em]",
+        className,
+      )}
     >
       {lines.map((line) => (
         <p key={line}>{line}</p>
