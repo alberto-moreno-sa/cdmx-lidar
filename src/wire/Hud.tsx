@@ -42,24 +42,23 @@ export const Hud = ({
     : null;
 
   const streamLine = still
-    ? "VISTA FIJA · CAPTURA DEL VISOR EN VIVO"
+    ? "STILL VIEW · A CAPTURE OF THE LIVE VIEWER"
     : load.source === "sample"
-      ? "MUESTRA DETERMINISTA · 300 HUELLAS"
+      ? "DETERMINISTIC SAMPLE · 300 FOOTPRINTS"
       : load.source === "lidar"
         ? `TILES ${String(load.tiles).padStart(2, "0")} / ${load.total} · ${(load.bytes / 1e6).toFixed(1)} MB`
         : "TILES — / — · 0.0 MB";
 
   return (
     <aside
-      lang="es"
-      aria-label="Datos del corredor"
+      aria-label="Corridor readout"
       className="pointer-events-none fixed right-4 top-12 z-20 max-w-[min(92vw,36rem)] text-right font-mono text-[9px] uppercase leading-relaxed tracking-[0.1em] text-accent/80 sm:right-6 sm:top-6 sm:text-[11px] sm:tracking-[0.14em]"
     >
       {lines.map((line) => (
         <p key={line}>{line}</p>
       ))}
       <p aria-hidden="true" className="mt-2 text-text-muted">
-        ESTACIÓN {String(station).padStart(2, "0")} / {count - 1}
+        STATION {String(station).padStart(2, "0")} / {count - 1}
         {coords
           ? ` · E ${formatMetres(coords[0])} · N ${formatMetres(coords[1])}`
           : ""}
@@ -70,11 +69,11 @@ export const Hud = ({
       {traffic ? (
         <>
           <p aria-hidden="true" className="text-text-muted max-sm:hidden">
-            FLUJO SIMULADO · {figure(traffic.vehicles)} VEHÍCULOS ·{" "}
-            {figure(traffic.people)} PEATONES
+            SIMULATED TRAFFIC · {figure(traffic.vehicles)} VEHICLES ·{" "}
+            {figure(traffic.people)} PEDESTRIANS
           </p>
           <p aria-hidden="true" className="text-text-muted">
-            {Math.round(traffic.km)} KM DE VÍAS © OPENSTREETMAP
+            {Math.round(traffic.km)} KM OF STREETS © OPENSTREETMAP
           </p>
         </>
       ) : null}

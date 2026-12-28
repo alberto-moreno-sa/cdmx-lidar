@@ -58,9 +58,9 @@ export const LandmarkLabels = () => {
               <>
                 <span className="text-accent">{l.name}</span>
                 <span className="flex flex-col text-text-muted sm:flex-row sm:gap-1">
-                  <span>{formatHeight(l.measured)} medida</span>
+                  <span>{formatHeight(l.measured)} measured</span>
                   <span className="max-sm:hidden">·</span>
-                  <span>{formatPublished(l.published)} publicada</span>
+                  <span>{formatPublished(l.published)} published</span>
                 </span>
               </>
             )}

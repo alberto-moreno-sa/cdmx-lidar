@@ -220,8 +220,8 @@ import {
 const CityCanvas = lazy(() => import("@alberthiggs/ciudad-viewer/canvas"));
 
 const HUD_LINES = [
-  "CORREDOR REFORMA · CDMX · 19.4270° N, 99.1676° W",
-  "12,414 EDIFICIOS · LIDAR PÚBLICO + HUELLAS ABIERTAS",
+  "REFORMA CORRIDOR · CDMX · 19.4270° N, 99.1676° W",
+  "12,414 BUILDINGS · PUBLIC LIDAR + OPEN FOOTPRINTS",
   "3.9 MB · 50 KB / TILE",
 ];
 
