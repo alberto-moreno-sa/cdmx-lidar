@@ -45,6 +45,7 @@ import { ciudadStore } from "./ciudadStore";
 import { cityDataUrl } from "../data";
 import { monumentSegments } from "./monuments";
 import { fetchRoads, roadsUrl, type RoadNetwork } from "./roads";
+import { frameWork } from "./startup";
 import { cityDim } from "./dim";
 import {
   KIND_BUS,
@@ -98,8 +99,12 @@ const FOG_NEAR = 500;
 const FOG_FAR = 3400;
 /** Every 12th LiDAR post: 14×14 posts per tile, 36 m apart. */
 const TERRAIN_STRIDE = 12;
-/** Tiles in flight at once. Decoding is main-thread work; keep it spread. */
-const CONCURRENCY = 4;
+/**
+ * Tiles in flight at once. Over HTTP/2 the fetches share one connection,
+ * so with a 50 KB tile the stream is bound by the round trip, not the
+ * bandwidth: eight in flight land the city in about half the time of four.
+ */
+const CONCURRENCY = 8;
 /** Camera follow rate; ~95% of the way to the target in two thirds of a second. */
 const CAMERA_LAMBDA = 4.5;
 /** Each tile fades in over this long after it lands. */
@@ -134,8 +139,8 @@ const TRAFFIC_SEED = 20261226;
 /** Below this width the rush hour is thinned to TRAFFIC_PHONE_SCALE of itself: fewer pixels, slower chips. */
 const TRAFFIC_PHONE_WIDTH = 768;
 const TRAFFIC_PHONE_SCALE = 0.4;
-/** The traffic fades in over this long once the streets have landed. */
-const TRAFFIC_FADE_MS = 1500;
+/** The traffic fades in over this long once it is up: with the first buildings, not after the last. */
+const TRAFFIC_FADE_MS = 600;
 /** Milliseconds of a frame given to building the tiles that have landed; at least one is built. */
 const TILE_BUDGET_MS = 6;
 /** A machine with this many cores or gigabytes, or fewer, starts with TRAFFIC_WEAK_SCALE of the traffic. */
@@ -726,7 +731,7 @@ export default function CityCanvas() {
         km: Object.values(t.net.km).reduce((a, b) => a + b, 0),
       });
     };
-    /** The streets land as soon as they are decoded; the agents wait for the last tile (see the loop). */
+    /** The streets land as soon as they are decoded; the loop brings the agents up on the frames after (startup.ts). */
     const loadRoads = async () => {
       try {
         const net = await fetchRoads(
@@ -742,7 +747,7 @@ export default function CityCanvas() {
       }
     };
     /**
-     * Bring the traffic up over three frames once the city has painted:
+     * Bring the traffic up over three frames once the streets are in:
      * the start tables, then the spawn, then the layer. Together they are
      * one long frame on a slow machine; apart, none is.
      */
@@ -827,9 +832,18 @@ export default function CityCanvas() {
       let dirty = state.dirty;
       state.dirty = false;
 
+      // The traffic comes up as soon as the streets are in, one start-up
+      // stage a frame and ahead of the tiles that have landed (startup.ts).
       // Tiles are built here, within a budget, never in the fetch callback:
       // decodes landing together used to block the page for all of them.
-      if (state.pending.length > 0) {
+      const work = frameWork({
+        roads: state.roads !== null,
+        traffic: state.traffic !== null,
+        pending: state.pending.length,
+      });
+      if (work === "traffic" && state.roads) {
+        startTraffic(state.roads, now);
+      } else if (work === "tiles") {
         const deadline = performance.now() + TILE_BUDGET_MS;
         do {
           const next = state.pending.shift();
@@ -837,16 +851,6 @@ export default function CityCanvas() {
         } while (state.pending.length > 0 && performance.now() < deadline);
         dirty = true;
       }
-      // The agents spawn once the last tile is built, so the city paints
-      // first and the start-up's frames come when nothing else is landing.
-      if (
-        state.roads &&
-        !state.traffic &&
-        state.pending.length === 0 &&
-        state.queue.length === 0 &&
-        state.active === 0
-      )
-        startTraffic(state.roads, now);
 
       if (state.path) {
         // While its frame is on screen, the viewer owns the camera:
