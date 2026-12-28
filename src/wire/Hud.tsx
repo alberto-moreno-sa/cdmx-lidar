@@ -18,7 +18,8 @@ const DEFAULT_STATION_COUNT = 50;
  * lines below them — active station with its projected coordinates, tiles
  * streamed so far, and the traffic on the streets with its source — update
  * from the store and are hidden from assistive tech, where a counter ticking
- * over on every scroll would only be noise. With `still` (StaticCity on the
+ * over on every scroll would only be noise, and below `sm`, where six lines
+ * of readout would reach the hero's own text. With `still` (StaticCity on the
  * stage) the stream line says so instead of counting tiles. The traffic is simulated over
  * OpenStreetMap's streets and the line says so; the city is measured, the
  * flow is not.
@@ -61,20 +62,20 @@ export const Hud = ({
     <aside
       aria-label="Corridor readout"
       className={cx(
-        "pointer-events-none fixed right-4 top-12 z-20 max-w-[min(92vw,36rem)] text-right font-mono text-[9px] uppercase leading-relaxed tracking-[0.1em] text-accent/80 sm:right-6 sm:top-6 sm:text-[11px] sm:tracking-[0.14em]",
+        "pointer-events-none fixed right-4 top-12 z-20 max-w-[min(92vw,36rem)] text-balance text-right font-mono text-[9px] uppercase leading-relaxed tracking-[0.1em] text-accent/80 sm:right-6 sm:top-6 sm:text-[11px] sm:tracking-[0.14em]",
         className,
       )}
     >
       {lines.map((line) => (
         <p key={line}>{line}</p>
       ))}
-      <p aria-hidden="true" className="mt-2 text-text-muted">
+      <p aria-hidden="true" className="mt-2 text-text-muted max-sm:hidden">
         STATION {String(station).padStart(2, "0")} / {count - 1}
         {coords
           ? ` · E ${formatMetres(coords[0])} · N ${formatMetres(coords[1])}`
           : ""}
       </p>
-      <p aria-hidden="true" className="text-text-muted">
+      <p aria-hidden="true" className="text-text-muted max-sm:hidden">
         {streamLine}
       </p>
       {traffic ? (
@@ -83,7 +84,7 @@ export const Hud = ({
             SIMULATED TRAFFIC · {figure(traffic.vehicles)} VEHICLES ·{" "}
             {figure(traffic.people)} PEDESTRIANS
           </p>
-          <p aria-hidden="true" className="text-text-muted">
+          <p aria-hidden="true" className="text-text-muted max-sm:hidden">
             {Math.round(traffic.km)} KM OF STREETS © OPENSTREETMAP
           </p>
         </>

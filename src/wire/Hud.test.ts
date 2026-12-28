@@ -21,6 +21,14 @@ describe("Hud", () => {
     expect(cls.indexOf("fixed")).toBeLessThan(cls.indexOf("max-lg:absolute"));
   });
 
+  it("keeps only the facts below sm", () => {
+    const html = renderToStaticMarkup(createElement(Hud, { lines: LINES }));
+    const live = html.match(/<p aria-hidden="true" class="([^"]*)"/g) ?? [];
+    expect(live.length).toBeGreaterThanOrEqual(2);
+    for (const p of live) expect(p).toContain("max-sm:hidden");
+    expect(html).toMatch(new RegExp(`<p>${LINES[0]}</p>`));
+  });
+
   it("says the stage is a still when told so", () => {
     const html = renderToStaticMarkup(
       createElement(Hud, { lines: LINES, still: true }),
