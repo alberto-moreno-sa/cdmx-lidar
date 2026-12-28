@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { gzipSync } from "node:zlib";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   FLAG,
   ROAD_MAJOR,
   ROAD_WALK,
   buildNetwork,
   decodeRoads,
+  fetchRoads,
   hasFlag,
   sampleEdge,
   type RawEdge,
@@ -161,5 +163,89 @@ describe("sampleEdge", () => {
     sampleEdge(net.edges[0], -5, 1, out);
     expect(out[0]).toBeCloseTo(0);
     expect(out[1]).toBeCloseTo(0);
+  });
+});
+
+describe("fetchRoads", () => {
+  const edges = [
+    {
+      a: 0,
+      b: 1,
+      cls: ROAD_MAJOR,
+      flags: FLAG.oneway,
+      pts: [
+        [1000, 2000, 2210],
+        [1300, 2000, 2214],
+      ],
+    },
+    {
+      a: 1,
+      b: 2,
+      cls: ROAD_WALK,
+      flags: 0,
+      pts: [
+        [1300, 2000, 2214],
+        [1300, 2100, 2214],
+      ],
+    },
+  ];
+  const meta: RoadsHeader = { ...header, points: 4 };
+  const payload = encode(meta, edges);
+
+  /** The file as the baker writes it: header length, header, gzip payload. */
+  const file = (): Uint8Array<ArrayBuffer> => {
+    const head = new TextEncoder().encode(JSON.stringify(meta));
+    const body = gzipSync(payload);
+    const out = new Uint8Array(4 + head.length + body.length);
+    new DataView(out.buffer).setUint32(0, head.length, true);
+    out.set(head, 4);
+    out.set(body, 4 + head.length);
+    return out;
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("decodes the streets from the response the page fetched ahead, without asking again", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const net = await fetchRoads(
+      "/data/city/roads.bin",
+      meta.origin,
+      meta.ground,
+      undefined,
+      Promise.resolve(new Response(file())),
+    );
+    expect(net).toEqual(decodeRoads(meta, payload, meta.origin, meta.ground));
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("asks for the streets itself when the page did not", async () => {
+    const fetch = vi.fn(() => Promise.resolve(new Response(file())));
+    vi.stubGlobal("fetch", fetch);
+    const { signal } = new AbortController();
+    const net = await fetchRoads(
+      "/data/city/roads.bin",
+      meta.origin,
+      meta.ground,
+      signal,
+    );
+    expect(net.edges).toHaveLength(2);
+    expect(fetch).toHaveBeenCalledWith("/data/city/roads.bin", { signal });
+  });
+
+  it("drops streets fetched ahead that land after the canvas has gone", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      fetchRoads(
+        "/data/city/roads.bin",
+        meta.origin,
+        meta.ground,
+        controller.signal,
+        Promise.resolve(new Response(file())),
+      ),
+    ).rejects.toMatchObject({ name: "AbortError" });
   });
 });

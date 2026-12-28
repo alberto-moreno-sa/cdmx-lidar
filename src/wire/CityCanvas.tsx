@@ -42,8 +42,9 @@ import {
 import { fetchTile, MAX_BUILDING_HEIGHT, type ParsedTile } from "./tileLoader";
 import { reformaFlight } from "./avenue";
 import { ciudadStore } from "./ciudadStore";
-import { cityDataUrl } from "../data";
+import { fetchCityIndex, indexUrl } from "./cityIndex";
 import { monumentSegments } from "./monuments";
+import { takeCityPreload } from "../preload";
 import { fetchRoads, roadsUrl, type RoadNetwork } from "./roads";
 import { frameWork } from "./startup";
 import { cityDim } from "./dim";
@@ -88,9 +89,6 @@ import {
   type Rgb,
   type WireBuffers,
 } from "./wireframe";
-
-/** Where the real data lives; setCityDataBase (data.ts) points it elsewhere. */
-const indexUrl = (): string => cityDataUrl("index.json");
 
 const BACKGROUND = 0x05070a;
 /** Retina at 2 renders 4× the pixels; 1.5 keeps lines crisp for a third less. */
@@ -182,16 +180,6 @@ const glassShader: MeshBasicMaterial["onBeforeCompile"] = (shader) => {
 #endif`,
   );
 };
-
-interface CityIndex {
-  nx: number;
-  ny: number;
-  x0: number;
-  y1: number;
-  tile: number;
-  tiles: Array<{ tx: number; ty: number; n: number; bytes: number }>;
-  flight: { ground: number; heading: number; stations: Vec2[] };
-}
 
 interface QueuedTile {
   tx: number;
@@ -471,6 +459,9 @@ export default function CityCanvas() {
     };
     const controller = new AbortController();
     const { signal } = controller;
+    // The index and the streets, if the page asked for them ahead of this
+    // chunk (preload.ts); taken once, so a later mount asks for its own.
+    const ahead = takeCityPreload() ?? {};
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const cur = { pos: new Vector3(), tgt: new Vector3() };
     const raycaster = new Raycaster();
@@ -739,6 +730,7 @@ export default function CityCanvas() {
           state.origin,
           state.groundRef,
           signal,
+          ahead.roads,
         );
         if (!state.stopped) state.roads = net;
       } catch (err: unknown) {
@@ -792,9 +784,7 @@ export default function CityCanvas() {
 
     const loadIndex = async () => {
       try {
-        const res = await fetch(indexUrl(), { signal });
-        if (!res.ok) throw new Error(`index ${res.status}`);
-        const index = (await res.json()) as CityIndex;
+        const index = await fetchCityIndex(indexUrl(), signal, ahead.index);
         // The flight is the avenue's (avenue.ts); the index gives the ground.
         setPath(reformaFlight(index.flight.ground));
         ciudadStore.addLandmarks([...MONUMENTS]);

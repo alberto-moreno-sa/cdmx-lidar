@@ -10,6 +10,7 @@
  * `lazy(() => import(...))`.
  */
 export { setCityDataBase, getCityDataBase, cityDataUrl } from "./data";
+export { cityPreloadScript } from "./preload";
 export { useWebGL } from "./hooks/useWebGL";
 export { usePrefersReducedMotion } from "./hooks/usePrefersReducedMotion";
 export {

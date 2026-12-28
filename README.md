@@ -47,7 +47,7 @@ repository and builds itself on install:
 
 ```json
 "dependencies": {
-  "@alberthiggs/ciudad-viewer": "github:alberto-moreno-sa/cdmx-lidar#v0.3.0"
+  "@alberthiggs/ciudad-viewer": "github:alberto-moreno-sa/cdmx-lidar#v0.5.0"
 }
 ```
 
@@ -185,7 +185,7 @@ up in `node_modules`.
 
 ```json
 "dependencies": {
-  "@alberthiggs/ciudad-viewer": "github:alberto-moreno-sa/cdmx-lidar#v0.3.0"
+  "@alberthiggs/ciudad-viewer": "github:alberto-moreno-sa/cdmx-lidar#v0.5.0"
 }
 ```
 
@@ -259,6 +259,38 @@ export function Page() {
 
 The camera flies 50 stations down the avenue, 1.8 km from north-east of the
 Ángel to the Castillo de Chapultepec, as the page scrolls. `useVeilHole(ref, enabled)` cuts the element under `ref` out of the veil while it is on screen and hands the camera to the viewer (`ciudadStore.activateViewer()`), which is how a frame in the middle of a page shows the live city; inside that frame `nudge` and `keyNudge` move it a station back or forward, turn, tilt and zoom, from buttons or the keyboard. `ciudadStore.setFocus(0–1)` dims the wire while something else has the page's attention (`cityDim`).
+
+### Fetching ahead
+
+The canvas chunk arrives late (it is lazy, and it carries three.js), and it is
+the canvas that asks for `index.json` and the streets in `roads.bin`: left to
+it, the first buildings and the traffic start half a second after the HTML. To
+have both files on their way with the HTML, write `cityPreloadScript()` inline
+into the document's `<head>`, right after `<meta charset>` and before the
+stylesheet, with the page's CSP nonce:
+
+```html
+<head>
+  <meta charset="utf-8" />
+  <script nonce="…">
+    (function(){…})(); /* cityPreloadScript() */
+  </script>
+  <link rel="stylesheet" href="…" />
+</head>
+```
+
+The script starts the two `fetch()` calls at low priority and leaves the
+promises where the canvas picks them up when it mounts; a page without it
+loses nothing but the head start. It replaces `<link rel="preload"
+as="fetch">`, which WebKit never matches to a `fetch()`: Safari downloaded
+both files twice. Call it after `setCityDataBase` if the data is hosted
+elsewhere.
+
+Place it before any stylesheet, since an inline script waits for every
+stylesheet above it. React 19 renders a stylesheet ahead of every other child
+of `<head>`, so a React page cannot put the script there from a component:
+write the tag into the HTML outside React, at the server, as alberthiggs.com
+does with Cloudflare's `HTMLRewriter`.
 
 ### Fallbacks
 

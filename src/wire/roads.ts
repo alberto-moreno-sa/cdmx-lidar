@@ -205,15 +205,23 @@ async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
+/**
+ * The streets, from the response the page fetched ahead (preload.ts) when
+ * there is one, else from the network. The abort is honoured after every
+ * await even on a preloaded response, which carries no signal.
+ */
 export const fetchRoads = async (
   url: string,
   origin: Vec2,
   ground: number,
   signal?: AbortSignal,
+  preloaded?: Promise<Response>,
 ): Promise<RoadNetwork> => {
-  const res = await fetch(url, { signal });
+  const res = await (preloaded ?? fetch(url, { signal }));
+  signal?.throwIfAborted();
   if (!res.ok) throw new Error(`Failed to fetch roads: ${res.status}`);
   const buf = await res.arrayBuffer();
+  signal?.throwIfAborted();
   const headerLen = new DataView(buf).getUint32(0, true);
   const header = JSON.parse(
     new TextDecoder().decode(new Uint8Array(buf, 4, headerLen)),
