@@ -48,7 +48,7 @@ repository and builds itself on install:
 
 ```json
 "dependencies": {
-  "@alberthiggs/ciudad-viewer": "github:alberto-moreno-sa/cdmx-lidar#v0.6.0"
+  "@alberthiggs/ciudad-viewer": "github:alberto-moreno-sa/cdmx-lidar#v0.7.0"
 }
 ```
 
@@ -186,7 +186,7 @@ up in `node_modules`.
 
 ```json
 "dependencies": {
-  "@alberthiggs/ciudad-viewer": "github:alberto-moreno-sa/cdmx-lidar#v0.6.0"
+  "@alberthiggs/ciudad-viewer": "github:alberto-moreno-sa/cdmx-lidar#v0.7.0"
 }
 ```
 
