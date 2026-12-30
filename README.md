@@ -263,7 +263,7 @@ The camera flies 50 stations down the avenue, 1.8 km from north-east of the
 
 ### Moving over the city
 
-`useViewerGestures(ref, { enabled, roam })` gives the element under `ref` the hands: it turns, moves and zooms the camera, which leaves the avenue and goes anywhere the tiles reach.
+`useViewerGestures(ref, { enabled, roam, area })` gives the element under `ref` the hands: it turns, moves and zooms the camera, which leaves the avenue and goes anywhere the tiles reach.
 
 | With     | Turns                           | Moves                               | Zooms                         |
 | -------- | ------------------------------- | ----------------------------------- | ----------------------------- |
@@ -272,7 +272,7 @@ The camera flies 50 stations down the avenue, 1.8 km from north-east of the
 | touch    | one finger, or two that twist   | two fingers                         | two fingers apart or together |
 | keys     | ← → and Q E, Shift ↑ ↓ to tilt  | ↑ ↓ and W A S D                     | + −                           |
 
-With `roam`, for a viewer that is the whole page, the wheel and the keys are the camera's wherever the pointer or the focus is. Without it, for a frame inside a page that scrolls, the page keeps the wheel and a thumb going up or down, two fingers on a touch screen only zoom, and the keys work while the frame has the focus. Give the element `touch-action: none` in the first case and `pan-y` in the second, and make it focusable.
+With `roam`, for a viewer that is the whole page, the wheel and the keys are the camera's wherever the pointer or the focus is. Without it, for a frame inside a page that scrolls, a thumb going up or down still scrolls, and the wheel has two owners: the page keeps it while the frame only passes under a resting cursor, and the city takes it once the cursor has been brought to the frame, until it leaves (a mouse's wheel, once the frame has been pressed; `src/wire/claim.ts`). The keys work while the frame has the focus. When controls lie over that frame, `area` is a ref to the element that holds the two, so the wheel and the keys also work on them. Give the element `touch-action: none` in the first case and `pan-y` in the second, and make it focusable.
 
 For buttons, `nudge(viewer, what, path)` is one step (`forward`, `slideLeft`, `up`, `in`…), and `holdNudge(what)` / `releaseNudge(what)` keep the camera going for as long as one is held. Moving takes the playhead with it, so a scrubber stays at the nearest point of the flight; `returnTo(t)` is the way back to the avenue, and `viewerBearing(viewer, path)` turns a compass. Whatever is laid over the viewer and marked with the `KEEP_CLEAR_ATTR` attribute is kept free of the towers' labels.
 
