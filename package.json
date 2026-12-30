@@ -1,6 +1,6 @@
 {
   "name": "@alberthiggs/ciudad-viewer",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "license": "GPL-2.0-only",
   "description": "The Paseo de la Reforma corridor as a wireframe city: 12,414 buildings at heights measured from public LiDAR, streamed as 50 KB tiles and flown by scroll. The engine, its React bindings and the data, released from the cdmx-lidar repository next to the pipeline that measures the heights.",
   "repository": {
