@@ -21,6 +21,26 @@ export interface FlightPath {
   /** degrees clockwise from north */
   heading: number;
   stations: Vec2[];
+  /** what the flight comes down to at its end, if anything */
+  finale?: Finale;
+}
+
+/** The closing move: off the line and down to a place, to stop on the side it is best seen from. */
+export interface Finale {
+  /** the place, projected metres */
+  around: Vec2;
+  /** progress at which the camera leaves the line */
+  from: number;
+  /** the side it ends on: direction from the place to the camera, radians from east */
+  bearing: number;
+  /** how far from the place it ends, metres */
+  radius: number;
+  /** altitude there */
+  up: number;
+  /** height it ends up looking at */
+  targetZ: number;
+  /** how wide the closing view needs to be, in screen heights (viewer.ts: stageView) */
+  span: number;
 }
 
 export interface Pose {
@@ -45,7 +65,7 @@ export const CAMERA = {
   ahead: 320,
   /** look slightly above street level, at the lower floors */
   targetZ: 50,
-  /** extra altitude gained in the closing overview of the park and the Castillo */
+  /** extra altitude gained in the closing overview, on a line without a finale */
   finaleRise: 300,
 } as const;
 
@@ -150,7 +170,62 @@ const smoothstep = (e0: number, e1: number, x: number): number => {
  * relative to `origin` (the first station), so vertex data never carries
  * million-metre UTM values into float32.
  */
-export const cameraPose = (t: number, path: FlightPath, origin: Vec2): Pose => {
+export const cameraPose = (t: number, path: FlightPath, origin: Vec2): Pose =>
+  path.finale
+    ? finalePose(linePose(t, path, origin, 0), t, path.finale, origin)
+    : linePose(t, path, origin, CAMERA.finaleRise);
+
+/** How far into the closing move the camera is, 0 to 1. */
+export const finaleProgress = (t: number, path: FlightPath): number =>
+  path.finale ? smoothstep(path.finale.from, 1, clamp01(t)) : 0;
+
+/** The turn from `a` to `b`, radians, the short way round. */
+const turnTo = (a: number, b: number): number =>
+  Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+/**
+ * The closing move. The camera leaves the line's own pose without a jump,
+ * swings to the side of the place it is to be seen from, closing in and
+ * coming down as it goes, and stops there, looking straight at it.
+ */
+const finalePose = (
+  line: Pose,
+  t: number,
+  finale: Finale,
+  origin: Vec2,
+): Pose => {
+  const k = smoothstep(finale.from, 1, clamp01(t));
+  if (k === 0) return line;
+  const cx = finale.around[0] - origin[0];
+  const cy = finale.around[1] - origin[1];
+  const vx = line.position[0] - cx;
+  const vy = line.position[1] - cy;
+  const mix = (a: number, b: number, w: number) => a + (b - a) * w;
+  const start = Math.atan2(vy, vx);
+  const angle = start + turnTo(start, finale.bearing) * k;
+  const radius = mix(Math.hypot(vx, vy), finale.radius, k);
+  // It finds the place well before it reaches it.
+  const look = smoothstep(finale.from, mix(finale.from, 1, 0.55), clamp01(t));
+  return {
+    position: [
+      cx + Math.cos(angle) * radius,
+      cy + Math.sin(angle) * radius,
+      mix(line.position[2], finale.up, k),
+    ],
+    target: [
+      mix(line.target[0], cx, look),
+      mix(line.target[1], cy, look),
+      mix(line.target[2], finale.targetZ, look),
+    ],
+  };
+};
+
+const linePose = (
+  t: number,
+  path: FlightPath,
+  origin: Vec2,
+  finaleRise: number,
+): Pose => {
   const h = (path.heading * Math.PI) / 180;
   const dx = Math.sin(h);
   const dy = Math.cos(h);
@@ -162,8 +237,8 @@ export const cameraPose = (t: number, path: FlightPath, origin: Vec2): Pose => {
   const x = sx - origin[0];
   const y = sy - origin[1];
 
-  // The last stretch lifts into an overview of the whole corridor.
-  const rise = CAMERA.finaleRise * smoothstep(0.82, 1, t);
+  // Without a finale, the last stretch lifts into an overview of the corridor.
+  const rise = finaleRise * smoothstep(0.82, 1, t);
 
   return {
     position: [

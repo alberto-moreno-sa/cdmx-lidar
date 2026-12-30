@@ -176,6 +176,15 @@ export const ringCentroid = (ring: Float32Array): Vec2 => {
 /** A measured height as the labels print it: to the decimetre, as the LiDAR gives it. */
 export const formatHeight = (m: number): string => `${m.toFixed(1)} m`;
 
+/** A storey, metres: enough to turn a measured height into a guess at its floors. */
+const FLOOR_M = 3.2;
+
+/** About how many floors a building of that height has. */
+export const formatFloors = (m: number): string => {
+  const floors = Math.max(1, Math.round(m / FLOOR_M));
+  return `~${floors} ${floors === 1 ? "floor" : "floors"}`;
+};
+
 /** A published height: as published, which is usually a round figure. */
 export const formatPublished = (m: number): string =>
   Number.isInteger(m) ? `${m} m` : `${m.toFixed(1)} m`;

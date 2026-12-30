@@ -26,7 +26,8 @@ Three things live here, and they meet in `data/city/`:
   cannot draw. Committed, and shipped inside the package.
 - **The viewer** (TypeScript, [`src/`](src/)), the npm package
   `@alberthiggs/ciudad-viewer`: the wireframe engine driven by scroll, its React
-  bindings, the HUD and the landmark labels, the Ángel and the Diana in wire,
+  bindings, the HUD and the landmark labels, the Ángel, the Diana and the
+  Castillo de Chapultepec in wire, façades on the avenue's buildings,
   simulated traffic, and a frame with orbit, tilt and zoom controls.
 
 ## Layout
@@ -258,7 +259,7 @@ export function Page() {
 ```
 
 The camera flies 50 stations down the avenue, 1.8 km from north-east of the
-Ángel to the Castillo de Chapultepec, as the page scrolls. `useVeilHole(ref, enabled)` cuts the element under `ref` out of the veil while it is on screen and hands the camera to the viewer (`ciudadStore.activateViewer()`), which is how a frame in the middle of a page shows the live city; inside that frame `nudge` and `keyNudge` move it a station back or forward, turn, tilt and zoom, from buttons or the keyboard. `ciudadStore.setFocus(0–1)` dims the wire while something else has the page's attention (`cityDim`).
+Ángel to the Castillo de Chapultepec, as the page scrolls. The last sixth of the way leaves the line and comes down to the Castillo, over the corner of its terrace (`FINALE` in `src/wire/avenue.ts`). Where the copy stands on the left, put an empty element with `VEIL_COLUMN_ID` in the veil, as wide as that column and its margin: the camera then looks into what the column leaves, at any width (`stageView`), and the canvas only spans what the column leaves, so what the copy hides is not drawn (`coveredWidth`). `useVeilHole(ref, enabled)` cuts the element under `ref` out of the veil while it is on screen and hands the camera to the viewer (`ciudadStore.activateViewer()`), which is how a frame in the middle of a page shows the live city; inside that frame `nudge` and `keyNudge` move it a station back or forward, turn, tilt and zoom, from buttons or the keyboard. A window that should leave the camera with the scroll passes a third argument, `useVeilHole(ref, true, { x, y, zoom, span })`: where in the window the camera's axis falls, at what scale and how much has to fit across it, so a small window still frames what the flight looks at (`windowView`). `ciudadStore.setFocus(0–1)` dims the wire while something else has the page's attention (`cityDim`).
 
 ### Fetching ahead
 
@@ -335,7 +336,7 @@ It reads the tiles in `data/city/` for the ground and writes `data/city/roads.bi
 #### Regenerating the stills
 
 1. Load a page with the live stage at **2400×1350** and again at **1080×1920** in Chrome with hardware WebGL; wait until the HUD reads `TILES 77 / 77` and the traffic is on the streets (about two seconds more).
-2. Hide everything but the canvas (the veil included; it is applied again on top of the picture) and capture the canvas only.
+2. Take the element with `VEIL_COLUMN_ID` out and resize the window once, so the canvas spans the whole stage; then hide everything but the canvas (the veil included; it is applied again on top of the picture) and capture the canvas only.
 3. Encode with cwebp:
 
 ```bash

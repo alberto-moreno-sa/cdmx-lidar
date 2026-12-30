@@ -10,8 +10,8 @@
  * cyclists a pale mint); a person's stands up, a 1.7 m tick of near-white
  * on the sidewalk under a two-pixel head. The cyan city uses neither
  * colour, so both are figure against its ground. Alpha rides in the vertex
- * colours; the dots read the stroke buffer through an interleaved view, so
- * one write a frame serves both; all take the scene's fog, draw after the
+ * colours; the dots are an index into the strokes' own vertices, so one
+ * buffer and one write a frame serve both; all take the scene's fog, draw after the
  * glass and never write depth, so the wire shows through them. The draw
  * ranges follow the simulation's live counts, so a thinned rush hour costs
  * the GPU only what moves.
@@ -21,8 +21,6 @@ import {
   BufferGeometry,
   DynamicDrawUsage,
   Group,
-  InterleavedBuffer,
-  InterleavedBufferAttribute,
   LineBasicMaterial,
   LineSegments,
   type Material,
@@ -39,6 +37,8 @@ import {
   type Kind,
   type Traffic,
 } from "./traffic";
+import { handOver } from "./handOver";
+import { byte } from "./pack";
 import { WIRE_DIM, type Rgb } from "./wireframe";
 
 interface Style {
@@ -91,7 +91,7 @@ const streetGeometry = (net: RoadNetwork): BufferGeometry => {
   let segments = 0;
   for (const e of net.edges) segments += e.pts.length / 3 - 1;
   const positions = new Float32Array(segments * 6);
-  const colors = new Float32Array(segments * 8);
+  const colors = new Uint8Array(segments * 8);
   let p = 0;
   let c = 0;
   for (const e of net.edges) {
@@ -101,16 +101,17 @@ const streetGeometry = (net: RoadNetwork): BufferGeometry => {
       positions.set(e.pts.subarray(i * 3, i * 3 + 6), p);
       p += 6;
       for (let v = 0; v < 2; v++) {
-        colors[c++] = WIRE_DIM[0];
-        colors[c++] = WIRE_DIM[1];
-        colors[c++] = WIRE_DIM[2];
-        colors[c++] = alpha;
+        for (const channel of [...WIRE_DIM, alpha]) colors[c++] = byte(channel);
       }
     }
   }
   const g = new BufferGeometry();
-  g.setAttribute("position", new BufferAttribute(positions, 3));
-  g.setAttribute("color", new BufferAttribute(colors, 4));
+  // Never written again: the copy on this side goes once the GPU has its own.
+  const position = new BufferAttribute(positions, 3);
+  g.setAttribute("position", position);
+  g.computeBoundingSphere();
+  handOver(position);
+  g.setAttribute("color", handOver(new BufferAttribute(colors, 4, true)));
   return g;
 };
 
@@ -135,29 +136,23 @@ const strokes = (
   headPx: number,
 ): Strokes => {
   const positions = new Float32Array(count * 6);
-  const colors = new Float32Array(count * 8);
+  const colors = new Uint8Array(count * 8);
   for (let i = 0; i < count; i++) {
     const { rgb, head, tail } = STYLE[kinds[first + i] as Kind];
-    colors.set([...rgb, tail, ...rgb, head], i * 8);
+    colors.set([...rgb, tail, ...rgb, head].map(byte), i * 8);
   }
   const position = new BufferAttribute(positions, 3).setUsage(DynamicDrawUsage);
+  const color = new BufferAttribute(colors, 4, true);
   const lineGeometry = new BufferGeometry();
   lineGeometry.setAttribute("position", position);
-  lineGeometry.setAttribute("color", new BufferAttribute(colors, 4));
+  lineGeometry.setAttribute("color", color);
   const lines = place(new LineSegments(lineGeometry, lineMaterial()));
 
-  const headBuffer = new InterleavedBuffer(positions, 6).setUsage(
-    DynamicDrawUsage,
-  );
+  // The head is the second vertex of its stroke.
   const headGeometry = new BufferGeometry();
-  headGeometry.setAttribute(
-    "position",
-    new InterleavedBufferAttribute(headBuffer, 3, 3),
-  );
-  headGeometry.setAttribute(
-    "color",
-    new InterleavedBufferAttribute(new InterleavedBuffer(colors, 8), 4, 4),
-  );
+  headGeometry.setAttribute("position", position);
+  headGeometry.setAttribute("color", color);
+  headGeometry.setIndex(Array.from({ length: count }, (_, i) => i * 2 + 1));
   const headMaterial = new PointsMaterial({
     vertexColors: true,
     size: headPx,
@@ -175,7 +170,6 @@ const strokes = (
     geometries: [lineGeometry, headGeometry],
     mark() {
       position.needsUpdate = true;
-      headBuffer.needsUpdate = true;
     },
     setLive(n) {
       lineGeometry.setDrawRange(0, n * 2);

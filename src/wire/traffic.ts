@@ -374,6 +374,9 @@ export const setLive = (tr: Traffic, share: number): void => {
 };
 
 const heading = new Float32Array(5);
+/** The turns open at one corner, reused: a rush hour takes thousands of them a second. */
+let weights = new Float32Array(16);
+let dirs = new Int8Array(16);
 
 /**
  * The edge to continue on from the end of `edge` travelling `dir`, weighted
@@ -399,10 +402,13 @@ export const nextEdge = (
   const hy = heading[4] * dir;
   const options = net.incident[node];
   let total = 0;
-  const weights = new Float32Array(options.length);
-  const dirs = new Int8Array(options.length);
+  if (options.length > weights.length) {
+    weights = new Float32Array(options.length);
+    dirs = new Int8Array(options.length);
+  }
   for (let k = 0; k < options.length; k++) {
     const j = options[k];
+    weights[k] = 0;
     if (j === edge) continue;
     const n = net.edges[j];
     const d = n.a === node ? 1 : -1;

@@ -2,8 +2,8 @@
  * wire/CityCanvas.tsx — The measured city, as wire, driven by scroll.
  *
  * Client-only. Streams the CDMX LiDAR tiles (77 × ~50 KB under
- * `/data/city/`) nearest-first around the camera, turns each into two
- * `LineSegments` — building edges and a sparse ground wire — and flies a camera
+ * `/data/city/`) nearest-first around the camera, turns each into wire —
+ * building edges and a sparse ground — and flies a camera
  * along the 50 flight stations as the page scrolls. Nothing blocks: the HTML
  * is already on screen, the reference grid draws on the first frame, and each
  * tile fades in as it lands. While the viewer frame is on screen the
@@ -13,7 +13,10 @@
  * name get a label placed over their roof each frame (landmarks.ts), and the
  * building under the cursor is picked for the hover readout. Once the
  * streets have landed (roads.ts) the traffic runs on them every frame
- * (traffic.ts, trafficLayer.ts): simulated, and the HUD says so.
+ * (traffic.ts, trafficLayer.ts): simulated, and the HUD says so. The
+ * buildings on the avenue carry façades that fade in as the camera nears them
+ * (facades.ts), and the Castillo de Chapultepec is drawn in place of its box
+ * (castle.ts), on a finer mesh of its hill.
  *
  * Plain three.js rather than react-three-fiber: the scene is a few dozen
  * objects that change on scroll, not a component tree, and skipping the
@@ -39,10 +42,17 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { fetchTile, MAX_BUILDING_HEIGHT, type ParsedTile } from "./tileLoader";
+import {
+  fetchTile,
+  MAX_BUILDING_HEIGHT,
+  type Building,
+  type ParsedTile,
+} from "./tileLoader";
 import { reformaFlight } from "./avenue";
 import { ciudadStore } from "./ciudadStore";
 import { fetchCityIndex, indexUrl } from "./cityIndex";
+import { CASTLE, castleBuffers, isCastle, onCastle } from "./castle";
+import { facadeDetail } from "./facades";
 import { monumentSegments } from "./monuments";
 import { takeCityPreload } from "../preload";
 import { fetchRoads, roadsUrl, type RoadNetwork } from "./roads";
@@ -63,7 +73,17 @@ import {
   type Traffic,
 } from "./traffic";
 import { createTrafficLayer, type TrafficLayer } from "./trafficLayer";
-import { advancePlayhead, orbitPose } from "./viewer";
+import { VEIL_COLUMN_ID } from "./useVeilHole";
+import {
+  advancePlayhead,
+  coveredWidth,
+  orbitPose,
+  pixelRatio,
+  stageView,
+  windowView,
+} from "./viewer";
+import { handOver } from "./handOver";
+import { UNIT, packColors, packPositions } from "./pack";
 import { buildingAt, buildingVolumes } from "./volumes";
 import {
   LABEL_ATTR,
@@ -75,6 +95,7 @@ import {
 import {
   cameraPose,
   damp,
+  finaleProgress,
   stationAt,
   type FlightPath,
   type Vec2,
@@ -85,14 +106,15 @@ import {
   WIRE_ACCENT,
   WIRE_GROUND,
   buildingEdges,
+  hillWire,
   terrainWire,
   type Rgb,
   type WireBuffers,
 } from "./wireframe";
 
 const BACKGROUND = 0x05070a;
-/** Retina at 2 renders 4× the pixels; 1.5 keeps lines crisp for a third less. */
-const MAX_DPR = 1.5;
+/** How long the city's hidden side stays drawn once nothing opens it: a scroll back and forth over the edge resizes nothing. */
+const COVER_AFTER_MS = 700;
 const FOG_NEAR = 500;
 const FOG_FAR = 3400;
 /** Every 12th LiDAR post: 14×14 posts per tile, 36 m apart. */
@@ -109,8 +131,7 @@ const CAMERA_LAMBDA = 4.5;
 const FADE_MS = 900;
 const EDGE_OPACITY = 0.95;
 const GROUND_OPACITY = 0.42;
-/** Fraction of a wider virtual frame we show, pushing the corridor right. */
-const VIEW_WIDEN = 1.35;
+const MARKER_OPACITY = 0.9;
 /** The glass fades in and out over about half a second as the viewer takes and gives back the camera. */
 const GLASS_LAMBDA = 6;
 /** Hover picks at most this often; the frame is not held up by the raycast. */
@@ -181,6 +202,53 @@ const glassShader: MeshBasicMaterial["onBeforeCompile"] = (shader) => {
   );
 };
 
+/** Drawn over everything else, the mask first: only the fronts test against it. */
+const FACADE_MASK_ORDER = 10;
+const FACADE_ORDER = 11;
+
+/** Each line of a front fades out over the second half of its reach (facades.ts). */
+const reachShader: LineBasicMaterial["onBeforeCompile"] = (shader) => {
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      "#include <common>",
+      `#include <common>
+attribute float reach;
+varying float vReach;`,
+    )
+    .replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+  vReach = reach;`,
+    );
+  shader.fragmentShader = shader.fragmentShader
+    .replace(
+      "#include <common>",
+      `#include <common>
+varying float vReach;`,
+    )
+    .replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+#ifdef USE_FOG
+  diffuseColor.a *= 1.0 - smoothstep(vReach * 0.5, vReach, vFogDepth);
+#endif`,
+    );
+};
+
+/** Writes depth and no colour, a hair behind its own surface, so lines drawn on it win. */
+const maskMaterial = (transparent: boolean): MeshBasicMaterial =>
+  new MeshBasicMaterial({
+    colorWrite: false,
+    side: DoubleSide,
+    transparent,
+    // Depth is depth: three would otherwise draw it back and front, and work
+    // the program out again for each, every frame.
+    forceSinglePass: true,
+    polygonOffset: true,
+    polygonOffsetFactor: 1,
+    polygonOffsetUnits: 4,
+  });
+
 interface QueuedTile {
   tx: number;
   ty: number;
@@ -197,45 +265,88 @@ interface TileNode {
   /** the glass faces, drawn only while the viewer has the camera */
   volumes: Mesh;
   volumeMaterial: MeshBasicMaterial;
+  /** the fronts on the avenue and the mask they are drawn over; none off it */
+  facades: null | {
+    material: LineBasicMaterial;
+    mask: MeshBasicMaterial;
+  };
   picks: Array<{ start: number; count: number }>;
-  tile: ParsedTile;
+  /** what the hover says of each, in the picks' order; the rest of the tile is let go */
+  facts: Array<Pick<Building, "t" | "h" | "a" | "c">>;
   born: number;
   fading: boolean;
 }
 
-const toGeometry = (w: WireBuffers): BufferGeometry => {
+/** Lines that never change, handed over to the GPU whole. */
+const lineGeometry = (
+  position: BufferAttribute,
+  colors: Float32Array,
+): BufferGeometry => {
   const g = new BufferGeometry();
-  g.setAttribute("position", new BufferAttribute(w.positions, 3));
-  g.setAttribute("color", new BufferAttribute(w.colors, 3));
+  g.setAttribute("position", position);
   g.computeBoundingSphere();
+  handOver(position);
+  g.setAttribute(
+    "color",
+    handOver(new BufferAttribute(packColors(colors), 4, true)),
+  );
   return g;
+};
+
+/** The same on pack.ts's grid: whatever draws it takes `UNIT` for scale. */
+const packedLines = (w: WireBuffers): BufferGeometry =>
+  lineGeometry(new BufferAttribute(packPositions(w.positions), 4), w.colors);
+
+const onGrid = <T extends LineSegments | Mesh>(object: T): T => {
+  object.scale.setScalar(UNIT);
+  return object;
 };
 
 const lineMaterial = (opacity: number): LineBasicMaterial =>
   new LineBasicMaterial({ vertexColors: true, transparent: true, opacity });
 
-/** One tile → one group of three draw calls, positioned in scene metres. */
+/** One tile → one group, positioned in scene metres: its wire, its glass and, by the avenue or the Castillo's hill, their detail. */
 const buildTileNode = (
   tile: ParsedTile,
   groundRef: number,
   origin: Vec2,
   now: number,
 ): TileNode => {
-  const edges = toGeometry(buildingEdges(tile, groundRef, MAX_BUILDING_HEIGHT));
-  const ground = toGeometry(terrainWire(tile, groundRef, TERRAIN_STRIDE));
+  // The Castillo's boxes: castle.ts draws them, so the wire leaves them out
+  // and the glass only keeps them for the cursor.
+  const ownDrawing = (b: Building) => {
+    const [cx, cy] = ringCentroid(b.ring);
+    return isCastle(b, [tile.x0 + cx, tile.y1 + cy]);
+  };
+  const edges = packedLines(
+    buildingEdges(tile, groundRef, MAX_BUILDING_HEIGHT, ownDrawing),
+  );
+  const ground = packedLines(
+    terrainWire(tile, groundRef, TERRAIN_STRIDE, onCastle),
+  );
   const edgeMat = lineMaterial(0);
   const groundMat = lineMaterial(0);
 
   // Glass: a 4-component colour attribute switches three to vertex alpha.
   // No depth write, so the wire and the far volumes show through the near
   // ones; drawn after the lines so the wire never fights it for a pixel.
-  const glass = buildingVolumes(tile, groundRef, MAX_BUILDING_HEIGHT);
+  const glass = buildingVolumes(
+    tile,
+    groundRef,
+    MAX_BUILDING_HEIGHT,
+    ownDrawing,
+  );
   const volumeGeometry = new BufferGeometry();
+  // The cursor's ray reads the positions and the index; the colours it can let go.
   volumeGeometry.setAttribute(
     "position",
-    new BufferAttribute(glass.positions, 3),
+    new BufferAttribute(glass.positions, 4),
   );
-  volumeGeometry.setAttribute("color", new BufferAttribute(glass.colors, 4));
+  volumeGeometry.setAttribute(
+    "color",
+    handOver(new BufferAttribute(glass.colors, 4, true)),
+  );
+  volumeGeometry.setIndex(new BufferAttribute(glass.index, 1));
   volumeGeometry.computeBoundingSphere();
   const volumeMaterial = new MeshBasicMaterial({
     vertexColors: true,
@@ -243,27 +354,67 @@ const buildTileNode = (
     opacity: 0,
     depthWrite: false,
     side: DoubleSide,
+    forceSinglePass: true,
   });
   volumeMaterial.onBeforeCompile = glassShader;
-  const volumes = new Mesh(volumeGeometry, volumeMaterial);
+  const volumes = onGrid(new Mesh(volumeGeometry, volumeMaterial));
   volumes.renderOrder = 1;
   volumes.visible = false;
 
   const group = new Group();
   group.position.set(tile.x0 - origin[0], tile.y1 - origin[1], 0);
   group.add(
-    new LineSegments(edges, edgeMat),
-    new LineSegments(ground, groundMat),
+    onGrid(new LineSegments(edges, edgeMat)),
+    onGrid(new LineSegments(ground, groundMat)),
     volumes,
   );
+  const geometries = [edges, ground, volumeGeometry];
+  const materials = [edgeMat, groundMat];
+
+  // The Castillo's hill, at the edges' opacity: its own colours carry the fade.
+  const hill = hillWire(tile, groundRef, [CASTLE.x, CASTLE.y], onCastle);
+  if (hill) {
+    const slope = packedLines(hill);
+    group.add(onGrid(new LineSegments(slope, edgeMat)));
+    geometries.push(slope);
+  }
+
+  // The avenue's fronts: a mask of their own buildings, then the lines on it.
+  const detail = facadeDetail(tile, groundRef);
+  let facades: TileNode["facades"] = null;
+  if (detail) {
+    // In float metres: they lie on their mask, closer than the grid's step.
+    const lines = lineGeometry(
+      new BufferAttribute(detail.positions, 3),
+      detail.colors,
+    );
+    lines.setAttribute("reach", handOver(new BufferAttribute(detail.reach, 1)));
+    const material = lineMaterial(0);
+    material.onBeforeCompile = reachShader;
+    const front = new LineSegments(lines, material);
+    front.renderOrder = FACADE_ORDER;
+    const solid = new BufferGeometry();
+    const surface = new BufferAttribute(detail.mask.positions, 3);
+    solid.setAttribute("position", surface);
+    solid.setIndex(handOver(new BufferAttribute(detail.mask.index, 1)));
+    solid.computeBoundingSphere();
+    handOver(surface);
+    const maskMat = maskMaterial(true);
+    const mask = new Mesh(solid, maskMat);
+    mask.renderOrder = FACADE_MASK_ORDER;
+    group.add(mask, front);
+    geometries.push(lines, solid);
+    facades = { material, mask: maskMat };
+  }
   return {
     group,
-    materials: [edgeMat, groundMat],
-    geometries: [edges, ground, volumeGeometry],
+    materials,
+    geometries,
+    facades,
     volumes,
     volumeMaterial,
     picks: glass.picks,
-    tile,
+    facts: tile.buildings.map(({ t, h, a, c }) => ({ t, h, a, c })),
     born: now,
     fading: true,
   };
@@ -343,7 +494,7 @@ const reticle = (): LineSegments => {
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(pos, 3));
   g.setAttribute("color", new BufferAttribute(col, 3));
-  return new LineSegments(g, lineMaterial(0.9));
+  return new LineSegments(g, lineMaterial(MARKER_OPACITY));
 };
 
 /** The Ángel and the Diana as wire (monuments.ts), in scene metres. */
@@ -355,6 +506,30 @@ const monumentWires = (origin: Vec2): LineSegments => {
   g.setAttribute("position", new BufferAttribute(pos, 3));
   g.setAttribute("color", new BufferAttribute(col, 3));
   return new LineSegments(g, lineMaterial(1));
+};
+
+/** The Castillo (castle.ts) in scene metres: its lines, and the faces that make it solid. */
+const castleWires = (origin: Vec2, groundRef: number) => {
+  const c = castleBuffers(origin, groundRef);
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(c.positions, 3));
+  g.setAttribute("color", new BufferAttribute(c.colors, 3));
+  const f = new BufferGeometry();
+  f.setAttribute("position", new BufferAttribute(c.faces, 3));
+  // Opaque, so it goes in ahead of every line in the scene.
+  const faces = new Mesh(f, maskMaterial(false));
+  const lines = new LineSegments(g, lineMaterial(1));
+  const group = new Group();
+  group.add(faces, lines);
+  return {
+    group,
+    lines,
+    dispose: () => {
+      for (const o of [faces, lines]) o.geometry.dispose();
+      faces.material.dispose();
+      lines.material.dispose();
+    },
+  };
 };
 
 /** Move `v` toward `target`; returns how far it still has to go. */
@@ -402,7 +577,6 @@ export default function CityCanvas() {
       alpha: false,
       powerPreference: "high-performance",
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR));
     renderer.setClearColor(BACKGROUND, 1);
 
     const scene = new Scene();
@@ -420,6 +594,7 @@ export default function CityCanvas() {
     // The monuments go in with the real flight (loadIndex): the sample city
     // has none.
     let monuments: LineSegments | null = null;
+    let castle: ReturnType<typeof castleWires> | null = null;
 
     const state = {
       path: null as FlightPath | null,
@@ -472,22 +647,28 @@ export default function CityCanvas() {
 
     // ── Sizing ────────────────────────────────────────────────────────────
     const host = canvas.parentElement ?? canvas;
-    // On wide screens the copy sits on the left; render the left part of a
-    // wider frame so the avenue's vanishing point lands right of centre.
-    // While the viewer has the camera the widening eases to 1 (see the loop)
+    // On wide screens the copy sits on the left; the view is offset so the
+    // avenue's vanishing point lands in what the copy leaves (`stageView`).
+    // While the viewer has the camera that offset eases out (see the loop)
     // and the view's centre moves to the centre of the viewer frame, so
     // the window looks where the camera looks: on a phone the frame covers
     // half the screen's height, and without this it would only ever see the
     // ground half of the view.
-    let widen = VIEW_WIDEN;
+    let aside = 1;
+    let column = 0;
     let offX = 0;
     let offY = 0;
+    let zoom = 1;
+    /** Pixels at the left the copy's veil hides whole: there is no canvas under them. */
+    let covered = 0;
+    /** Since when nothing has opened the veil, or 0 while something does. */
+    let closedAt = 0;
     const applyView = () => {
       const { w, h } = state;
-      const wide = w > h && widen > 1.001;
-      if (wide || Math.abs(offX) > 0.5 || Math.abs(offY) > 0.5)
-        camera.setViewOffset(w * (w > h ? widen : 1), h, offX, offY, w, h);
+      if (covered > 0 || Math.abs(offX) > 0.5 || Math.abs(offY) > 0.5)
+        camera.setViewOffset(w, h, offX + covered, offY, w - covered, h);
       else camera.clearViewOffset();
+      camera.zoom = zoom;
       camera.updateProjectionMatrix();
     };
     /** The view offset that puts the frame's centre on the camera's axis, by `k` of the way. */
@@ -499,13 +680,25 @@ export default function CityCanvas() {
         (state.h / 2 - (f.top + f.bottom) / 2) * k,
       ];
     };
+    /** Fit the canvas to what of the stage can be seen, `left` pixels in. */
+    const cover = (left: number) => {
+      covered = left;
+      const width = state.w - left;
+      canvas.style.marginLeft = `${left}px`;
+      canvas.style.width = `${width}px`;
+      renderer.setPixelRatio(
+        pixelRatio(width, state.h, window.devicePixelRatio || 1),
+      );
+      renderer.setSize(width, state.h, false);
+      applyView();
+      state.dirty = true;
+    };
     const resize = () => {
       state.w = host.clientWidth || window.innerWidth;
       state.h = host.clientHeight || window.innerHeight;
-      renderer.setSize(state.w, state.h, false);
       camera.aspect = state.w / state.h;
-      applyView();
-      state.dirty = true;
+      column = document.getElementById(VEIL_COLUMN_ID)?.offsetWidth ?? 0;
+      cover(ciudadStore.getFrame() ? 0 : coveredWidth(state.w, column));
     };
     resize();
     const ro = new ResizeObserver(resize);
@@ -579,7 +772,7 @@ export default function CityCanvas() {
       for (const { l, dist, nx, ny, nz } of byDistance) {
         const el = labelEls.get(l.id);
         if (!el) continue;
-        const x = ((nx + 1) / 2) * state.w;
+        const x = covered + ((nx + 1) / 2) * (state.w - covered);
         const y = ((1 - ny) / 2) * state.h;
         const w = el.offsetWidth || LABEL_W;
         const h = el.offsetHeight || LABEL_H;
@@ -642,7 +835,7 @@ export default function CityCanvas() {
         ciudadStore.setHover(null);
         return;
       }
-      const b = node.tile.buildings[i];
+      const b = node.facts[i];
       const prev = ciudadStore.getHover();
       if (
         prev &&
@@ -790,6 +983,8 @@ export default function CityCanvas() {
         ciudadStore.addLandmarks([...MONUMENTS]);
         monuments = monumentWires(state.origin);
         scene.add(monuments);
+        castle = castleWires(state.origin, state.groundRef);
+        scene.add(castle.group);
         ciudadStore.setLoad({ source: "lidar", total: index.tiles.length });
         state.queue = index.tiles.map((t) => ({
           tx: t.tx,
@@ -870,6 +1065,10 @@ export default function CityCanvas() {
         camera.lookAt(cur.tgt);
         const [sx, sy] = stationAt(p, state.path.stations);
         marker.position.set(sx - state.origin[0], sy - state.origin[1], 0);
+        // The mast marks where the flight is; once it leaves the line there
+        // is nothing to mark, and it would stand in the closing view.
+        (marker.material as LineBasicMaterial).opacity =
+          MARKER_OPACITY * (1 - finaleProgress(p, state.path));
       }
 
       // The glass follows the viewer: in while it has the camera, out after.
@@ -881,20 +1080,49 @@ export default function CityCanvas() {
         reglass = true;
       }
 
-      // The widening eases out while the viewer has the camera, so the
-      // corridor comes to the centre of the screen, and back in after; the
-      // view's centre follows the frame with the glass.
-      const targetWiden = ciudadStore.getViewer().active ? 1 : VIEW_WIDEN;
-      const [ox, oy] = frameOffset(glass);
+      // The offset beside the copy eases out while the viewer has the camera,
+      // so the corridor comes to the centre of the screen, and back in after;
+      // the view's centre follows the frame with the glass. A window that
+      // leaves the camera with the scroll (`WindowView`) moves the view the
+      // same way, by how much of it is on screen.
+      const rect = ciudadStore.getFrame();
+      // A frame opens the veil anywhere: the canvas is whole while there is
+      // one, and gives back the side the copy hides a moment after it goes.
+      if (rect) {
+        closedAt = 0;
+        if (covered > 0) cover(0);
+      } else {
+        const hidden = coveredWidth(state.w, column);
+        if (covered !== hidden) {
+          closedAt ||= now;
+          if (now - closedAt > COVER_AFTER_MS) cover(hidden);
+        }
+      }
+      const view = rect?.view && windowView(rect, rect.view, state.w, state.h);
+      const beside = view || ciudadStore.getViewer().active ? 0 : 1;
+      if (aside !== beside) {
+        const next = damp(aside, beside, CAMERA_LAMBDA, dt);
+        aside = Math.abs(next - beside) < 0.0005 ? beside : next;
+      }
+      const finale = state.path?.finale;
+      const stage = stageView(
+        state.w,
+        state.h,
+        column,
+        state.path ? finaleProgress(ciudadStore.getFlightT(), state.path) : 0,
+        finale?.span ?? 1,
+      );
+      const [fx, fy] = view ? [view.x, view.y] : frameOffset(glass);
+      const nextX = fx + (state.w / 2 - stage.axis) * aside;
+      const nextZoom = (view ? view.zoom : 1) + (stage.zoom - 1) * aside;
       if (
-        widen !== targetWiden ||
-        Math.abs(ox - offX) > 0.5 ||
-        Math.abs(oy - offY) > 0.5
+        Math.abs(nextZoom - zoom) > 0.0005 ||
+        Math.abs(nextX - offX) > 0.5 ||
+        Math.abs(fy - offY) > 0.5
       ) {
-        const next = damp(widen, targetWiden, CAMERA_LAMBDA, dt);
-        widen = Math.abs(next - targetWiden) < 0.0005 ? targetWiden : next;
-        offX = ox;
-        offY = oy;
+        offX = nextX;
+        offY = fy;
+        zoom = nextZoom;
         applyView();
         dirty = true;
       }
@@ -904,6 +1132,7 @@ export default function CityCanvas() {
       const dim = cityDim(ciudadStore.getFocus());
       const redim = dim !== appliedDim;
       appliedDim = dim;
+      if (castle && redim) castle.lines.material.opacity = dim;
       for (const n of state.nodes) {
         if (!n.fading && !redim && !reglass) continue;
         let k = 1;
@@ -914,6 +1143,7 @@ export default function CityCanvas() {
         }
         n.materials[0].opacity = EDGE_OPACITY * k * dim;
         n.materials[1].opacity = GROUND_OPACITY * k * dim;
+        if (n.facades) n.facades.material.opacity = k * dim;
         n.volumeMaterial.opacity = k * dim * glass;
         n.volumes.visible = glass > 0;
         dirty = true;
@@ -972,7 +1202,10 @@ export default function CityCanvas() {
         else if (ciudadStore.getHover()) ciudadStore.setHover(null);
       }
 
-      if (dirty) {
+      // Resizing the canvas on the way here (`cover`) cleared it: it has to be
+      // drawn in this same frame, whatever else is still.
+      if (dirty || state.dirty) {
+        state.dirty = false;
         renderer.render(scene, camera);
         if (state.readyPending) {
           state.readyPending = false;
@@ -1002,6 +1235,8 @@ export default function CityCanvas() {
         for (const g of n.geometries) g.dispose();
         for (const m of n.materials) m.dispose();
         n.volumeMaterial.dispose();
+        n.facades?.material.dispose();
+        n.facades?.mask.dispose();
       }
       state.traffic?.layer.dispose();
       grid.geometry.dispose();
@@ -1012,6 +1247,7 @@ export default function CityCanvas() {
         monuments.geometry.dispose();
         (monuments.material as LineBasicMaterial).dispose();
       }
+      castle?.dispose();
       renderer.dispose();
       // dispose() frees buffers but keeps the context. Release it too, unless
       // the canvas is still mounted — StrictMode re-runs this effect on the

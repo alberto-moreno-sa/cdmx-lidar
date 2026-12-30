@@ -16,7 +16,12 @@
 import { useSyncExternalStore } from "react";
 import { stationIndex, type FlightPath } from "./corridor";
 import type { Landmark } from "./landmarks";
-import { INITIAL_VIEWER, clamp01, type ViewerState } from "./viewer";
+import {
+  INITIAL_VIEWER,
+  clamp01,
+  type ViewerState,
+  type WindowView,
+} from "./viewer";
 
 export type TileSource = "none" | "lidar" | "sample";
 
@@ -53,6 +58,8 @@ export interface FrameRect {
   top: number;
   right: number;
   bottom: number;
+  /** set by a window that leaves the camera with the scroll: how it wants the view */
+  view?: WindowView;
 }
 
 /** The building under the cursor, as the tile describes it. */

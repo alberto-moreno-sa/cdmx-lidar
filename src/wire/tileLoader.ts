@@ -87,7 +87,11 @@ export const fetchTile = async (
   const res = await fetch(tileUrl(tx, ty), { signal });
   if (!res.ok)
     throw new Error(`Failed to fetch tile ${tx},${ty}: ${res.status}`);
-  const buf = await res.arrayBuffer();
+  return parseTile(await res.arrayBuffer());
+};
+
+/** Decode a tile's file: the header's JSON, then the heights and rings, gzipped. */
+export const parseTile = async (buf: ArrayBuffer): Promise<ParsedTile> => {
   const headerLen = new DataView(buf).getUint32(0, true);
   const header = JSON.parse(
     new TextDecoder().decode(new Uint8Array(buf, 4, headerLen)),

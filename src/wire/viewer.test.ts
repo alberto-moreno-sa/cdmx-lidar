@@ -16,14 +16,18 @@ import {
   TURN_STEP,
   advancePlayhead,
   clampPitch,
+  coveredWidth,
   holePolygon,
   keyNudge,
   nudge,
   orbitPose,
   pinchZoom,
+  pixelRatio,
   playheadLabel,
   zoomLabel,
   type ViewerState,
+  stageView,
+  windowView,
 } from "./viewer";
 
 const path: FlightPath = {
@@ -258,5 +262,121 @@ describe("ciudadStore's viewer", () => {
     expect(ciudadStore.getViewer().t).toBe(1);
     ciudadStore.setViewer({ t: -2 });
     expect(ciudadStore.getViewer().t).toBe(0);
+  });
+});
+
+describe("windowView", () => {
+  const view = { x: 0.4, y: 0.45, zoom: 0.7 };
+  const rect = (top: number) => ({
+    left: 24,
+    right: 366,
+    top,
+    bottom: top + 440,
+  });
+
+  it("leaves the view alone until the window is on screen", () => {
+    const v = windowView(rect(844), view, 390, 844);
+    expect(v.x).toBeCloseTo(0, 9);
+    expect(v.y).toBeCloseTo(0, 9);
+    expect(v.zoom).toBe(1);
+  });
+
+  it("puts the axis where the window asks once it is whole", () => {
+    const v = windowView(rect(200), view, 390, 844);
+    expect(390 / 2 - v.x).toBeCloseTo(24 + 342 * 0.4, 6);
+    expect(844 / 2 - v.y).toBeCloseTo(200 + 440 * 0.45, 6);
+    expect(v.zoom).toBeCloseTo(0.7, 9);
+  });
+
+  it("comes in without a jump, and copes with a window taller than the screen", () => {
+    let last = windowView(rect(844), view, 390, 844);
+    for (let top = 843; top >= 0; top--) {
+      const next = windowView(rect(top), view, 390, 844);
+      expect(Math.abs(next.y - last.y)).toBeLessThan(4);
+      expect(Math.abs(next.zoom - last.zoom)).toBeLessThan(0.01);
+      last = next;
+    }
+    expect(windowView(rect(0), view, 390, 300).zoom).toBeCloseTo(0.7, 9);
+  });
+
+  it("gets smaller when what it shows would not fit across, never larger", () => {
+    const wide = { ...view, span: 0.92 };
+    const phone = windowView(rect(200), wide, 390, 844);
+    expect(phone.zoom * 844 * 0.92).toBeCloseTo(342, 6);
+    const tablet = { ...rect(200), right: 780 };
+    expect(windowView(tablet, wide, 820, 844).zoom).toBeCloseTo(0.7, 9);
+  });
+
+  it("does nothing for a window with no size: one that is not displayed", () => {
+    const none = { left: 0, right: 0, top: 0, bottom: 0 };
+    expect(windowView(none, view, 390, 844)).toEqual({ x: 0, y: 0, zoom: 1 });
+  });
+});
+
+describe("stageView", () => {
+  const SPAN = 0.6;
+
+  it("looks right of centre on a wide screen with no column, dead ahead on a tall one", () => {
+    const wide = stageView(1440, 860, 0, 0, SPAN);
+    expect(wide.axis).toBeCloseTo(972, 6);
+    expect(wide.zoom).toBe(1);
+    expect(stageView(390, 844, 0, 1, SPAN)).toEqual({ axis: 195, zoom: 1 });
+  });
+
+  it("keeps the avenue out from behind the copy at every width", () => {
+    const screens: Array<[number, number, number]> = [
+      [1024, 768, 712],
+      [1024, 1366, 712],
+      [1192, 1519, 712],
+      [1280, 800, 776],
+      [1440, 860, 776],
+      [1920, 1080, 1032],
+      [2560, 1440, 1352],
+    ];
+    for (const [w, h, column] of screens) {
+      const flying = stageView(w, h, column, 0, SPAN);
+      expect(flying.zoom).toBe(1);
+      expect(flying.axis).toBeGreaterThan(column + 100);
+      expect(flying.axis).toBeLessThan(w - 100);
+      // The closing view, centred in what is clear, fits in it.
+      const closing = stageView(w, h, column, 1, SPAN);
+      const half = (SPAN * h * closing.zoom) / 2;
+      expect(closing.axis - half).toBeGreaterThan(column - 1);
+      expect(closing.axis + half).toBeLessThan(w + 1 + 80);
+    }
+  });
+
+  it("eases from one to the other", () => {
+    const at = (k: number) => stageView(1192, 1519, 712, k, SPAN);
+    expect(at(0.5).axis).toBeCloseTo((at(0).axis + at(1).axis) / 2, 6);
+    expect(at(0.5).zoom).toBeCloseTo((at(0).zoom + at(1).zoom) / 2, 6);
+  });
+
+  it("ignores a column as wide as the screen", () => {
+    expect(stageView(700, 900, 712, 1, SPAN)).toEqual({ axis: 350, zoom: 1 });
+  });
+});
+
+describe("the canvas", () => {
+  it("covers only what the copy's column leaves, with a lap", () => {
+    expect(coveredWidth(1440, 640.6)).toBe(638);
+    // Where the copy runs over the city there is no column to skip.
+    expect(coveredWidth(390, 0)).toBe(0);
+    // A column as wide as the screen would leave no canvas at all.
+    expect(coveredWidth(1000, 1000)).toBe(0);
+  });
+
+  it("draws at 1.5 on a retina laptop and less on a wall of pixels", () => {
+    expect(pixelRatio(1440, 900, 2)).toBe(1.5);
+    expect(pixelRatio(1920, 1080, 2)).toBe(1.5);
+    const big = pixelRatio(2560, 1440, 2);
+    expect(big).toBeLessThan(1.5);
+    expect(big * big * 2560 * 1440).toBeCloseTo(1920 * 1080 * 2.25, 0);
+  });
+
+  it("never goes under a pixel for a pixel, nor over the screen's own", () => {
+    expect(pixelRatio(5120, 2880, 2)).toBe(1);
+    expect(pixelRatio(1440, 900, 1)).toBe(1);
+    expect(pixelRatio(1440, 900, 1.25)).toBe(1.25);
   });
 });

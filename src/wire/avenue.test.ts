@@ -7,7 +7,8 @@ import {
   distanceToAvenue,
   reformaFlight,
 } from "./avenue";
-import { CAMERA, alongPath, cameraPose } from "./corridor";
+import { CASTLE, CASTLE_TOP, onCastle } from "./castle";
+import { CAMERA, alongPath, cameraPose, type Vec2 } from "./corridor";
 import { MONUMENTS } from "./landmarks";
 
 const index = JSON.parse(readFileSync("data/city/index.json", "utf8")) as {
@@ -80,6 +81,58 @@ describe("reformaFlight", () => {
     expect(miss).toBeLessThan(150);
   });
 
+  it("ends over the corner of the Castillo's terrace, looking at it", () => {
+    const { position, target } = cameraPose(1, path, origin);
+    const dx = position[0] - target[0];
+    const dy = position[1] - target[1];
+    // The look-at is on the building, a little off its tower…
+    const aim: Vec2 = [target[0] + origin[0], target[1] + origin[1]];
+    expect(onCastle(...aim)).toBe(true);
+    expect(Math.hypot(aim[0] - CASTLE.x, aim[1] - CASTLE.y)).toBeLessThan(25);
+    // …from between its avenue end and its long front, so both are in view…
+    const round = ((CASTLE.turn - Math.atan2(dy, dx)) * 180) / Math.PI;
+    expect(round).toBeGreaterThan(35);
+    expect(round).toBeLessThan(55);
+    // …off the terrace, and not far.
+    expect(Math.hypot(dx, dy)).toBeGreaterThan(100);
+    expect(Math.hypot(dx, dy)).toBeLessThan(200);
+    expect(onCastle(position[0] + origin[0], position[1] + origin[1])).toBe(
+      false,
+    );
+    // Over the flag, looking down on the roof no steeper than one looks at a model on a table.
+    const terrace = CASTLE.base - path.ground;
+    expect(position[2]).toBeGreaterThan(terrace + CASTLE_TOP);
+    expect(target[2]).toBeGreaterThan(terrace);
+    const down = Math.atan2(position[2] - target[2], Math.hypot(dx, dy));
+    expect((down * 180) / Math.PI).toBeLessThan(20);
+  });
+
+  it("closes in on it all the way down", () => {
+    let last = Infinity;
+    for (let t = 0.84; t <= 1; t += 0.01) {
+      const { position } = cameraPose(t, path, origin);
+      const d = Math.hypot(
+        position[0] + origin[0] - CASTLE.x,
+        position[1] + origin[1] - CASTLE.y,
+      );
+      expect(d).toBeLessThan(last);
+      last = d;
+    }
+  });
+
+  it("never jumps on the way", () => {
+    const steps = 2000;
+    let last = cameraPose(0, path, origin);
+    for (let i = 1; i <= steps; i++) {
+      const next = cameraPose(i / steps, path, origin);
+      for (const k of ["position", "target"] as const)
+        expect(
+          Math.hypot(...next[k].map((v, j) => v - last[k][j])),
+        ).toBeLessThan(12);
+      last = next;
+    }
+  });
+
   it("opens with the camera on the avenue, the Ángel straight ahead", () => {
     const { position, target } = cameraPose(0, path, origin);
     expect(
@@ -104,7 +157,7 @@ describe("reformaFlight", () => {
     const xMax = index.x0 + (Math.max(...txs) + 1) * index.tile;
     const yMax = index.y1 - Math.min(...tys) * index.tile;
     const yMin = index.y1 - (Math.max(...tys) + 1) * index.tile;
-    for (const t of [0, 0.5, 1]) {
+    for (const t of [0, 0.5, 0.88, 0.92, 0.96, 1]) {
       const { position } = cameraPose(t, path, origin);
       const x = position[0] + origin[0];
       const y = position[1] + origin[1];

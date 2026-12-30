@@ -51,6 +51,14 @@ describe("buildingEdges", () => {
     expect([...zs].sort((a, b) => a - b)).toEqual([10, 30]);
   });
 
+  it("leaves out a building drawn elsewhere", () => {
+    const tile = box();
+    const two = { ...tile, buildings: [...tile.buildings, ...box().buildings] };
+    const [first] = two.buildings;
+    expect(buildingEdges(two, 100, 240, (b) => b === first).segments).toBe(12);
+    expect(buildingEdges(two, 100, 240, () => true).segments).toBe(0);
+  });
+
   it("keeps the footprint's x/y and closes the ring", () => {
     const w = buildingEdges(box(), 100, 240);
     const xy: string[] = [];
@@ -96,6 +104,18 @@ describe("terrainWire", () => {
     for (let i = 2; i < w.positions.length; i += 3) {
       expect(w.positions[i]).toBe(0);
     }
+  });
+
+  it("leaves out the segments that cross something drawn there", () => {
+    // The post in the middle of 3×3: its four segments go, the edges stay.
+    const w = terrainWire(
+      box(),
+      100,
+      1,
+      (x, y) => Math.hypot(x - 3, y + 3) < 0.5,
+    );
+    expect(w.segments).toBe(8);
+    expect(w.positions.length).toBe(8 * 6);
   });
 
   it("honours the stride and the tile's metre spacing", () => {

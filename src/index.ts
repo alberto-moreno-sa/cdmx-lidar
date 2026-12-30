@@ -35,7 +35,12 @@ export { Hud } from "./wire/Hud";
 export { StaticCity } from "./wire/StaticCity";
 export { LandmarkLabels } from "./wire/LandmarkLabels";
 export { useScrollDrive } from "./wire/useScrollDrive";
-export { useVeilHole, VEIL_ID, VEIL_SOLID_ID } from "./wire/useVeilHole";
+export {
+  useVeilHole,
+  VEIL_COLUMN_ID,
+  VEIL_ID,
+  VEIL_SOLID_ID,
+} from "./wire/useVeilHole";
 export { cityDim, CITY_DIM } from "./wire/dim";
 export {
   CAMERA,
@@ -78,7 +83,7 @@ export {
   nudge,
   keyNudge,
 } from "./wire/viewer";
-export type { ViewerState, Nudge } from "./wire/viewer";
+export type { ViewerState, Nudge, WindowView } from "./wire/viewer";
 export {
   LANDMARKS,
   MONUMENTS,

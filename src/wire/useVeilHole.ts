@@ -1,7 +1,7 @@
 import { useEffect, type RefObject } from "react";
 import { ciudadStore } from "./ciudadStore";
 import { LABELS_ID } from "./landmarks";
-import { holePolygon } from "./viewer";
+import { holePolygon, type WindowView } from "./viewer";
 
 /** The id CiudadHero gives the stage veil, so a frame can open it. */
 export const VEIL_ID = "ciudad-veil";
@@ -13,6 +13,14 @@ export const VEIL_ID = "ciudad-veil";
  * frame reads as the one window onto the city.
  */
 export const VEIL_SOLID_ID = "ciudad-veil-solid";
+
+/**
+ * The id of an empty element inside the veil as wide as the copy's column and
+ * its margin — the part of the veil that stays opaque — and of no width where
+ * the copy runs over the city. The canvas reads it to look at the clear part
+ * of the screen (viewer.ts: stageView).
+ */
+export const VEIL_COLUMN_ID = "ciudad-veil-column";
 
 /**
  * How much of the viewport the frame has to fill for the surroundings to go
@@ -34,10 +42,15 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
  * read and two style writes a frame, and only while the frame shows: off
  * screen the loop stops and both cuts go, until a scroll or a resize brings
  * them back.
+ *
+ * With `view` the window leaves the camera with the scroll and only says how
+ * the view should sit in it (`windowView`). It must keep its identity between
+ * renders.
  */
 export const useVeilHole = (
   ref: RefObject<HTMLElement | null>,
   enabled: boolean,
+  view?: WindowView,
 ): void => {
   useEffect(() => {
     if (!enabled) return;
@@ -79,6 +92,7 @@ export const useVeilHole = (
         top: r.top,
         right: r.right,
         bottom: r.bottom,
+        view,
       });
       if (solid) {
         const visible = Math.min(r.bottom, vh) - Math.max(r.top, 0);
@@ -104,5 +118,5 @@ export const useVeilHole = (
       cancelAnimationFrame(raf);
       close();
     };
-  }, [ref, enabled]);
+  }, [ref, enabled, view]);
 };

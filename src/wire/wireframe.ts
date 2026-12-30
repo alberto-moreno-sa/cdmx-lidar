@@ -9,7 +9,7 @@
  * Pure functions over typed arrays — no three.js import — so they run under
  * Node for tests and could move to a worker without change.
  */
-import type { ParsedTile } from "./tileLoader";
+import type { Building, ParsedTile } from "./tileLoader";
 
 export interface WireBuffers {
   /** [x,y,z] per vertex, two vertices per segment */
@@ -82,18 +82,21 @@ class WireWriter {
  *
  * Colour follows measured height — the value this project recovers — on a
  * 0.45 exponent, since the distribution is skewed: median 12 m against a
- * 240 m maximum.
+ * 240 m maximum. A building `skip` picks is left out: one drawn elsewhere
+ * in more than its box (castle.ts).
  */
 export function buildingEdges(
   tile: ParsedTile,
   groundRef: number,
   maxHeight: number,
+  skip: (b: Building) => boolean = () => false,
 ): WireBuffers {
+  const buildings = tile.buildings.filter((b) => !skip(b));
   let segments = 0;
-  for (const b of tile.buildings) segments += b.n * 3;
+  for (const b of buildings) segments += b.n * 3;
   const w = new WireWriter(segments);
 
-  for (const b of tile.buildings) {
+  for (const b of buildings) {
     const base = b.b - groundRef;
     const top = base + b.h;
     const t = Math.pow(Math.min(1, b.h / maxHeight), 0.45);
@@ -135,40 +138,113 @@ export function buildingEdges(
   return { positions: w.positions, colors: w.colors, segments };
 }
 
+/** Points along a ground segment at which it is asked whether it crosses something drawn. */
+const CROSSINGS = [0, 0.25, 0.5, 0.75, 1];
+
 /**
  * The LiDAR ground as a sparse wire grid: every `stride`-th post, rows and
- * columns. At stride 12 a tile is 14×14 posts and ~360 segments.
+ * columns. At stride 12 a tile is 14×14 posts and ~360 segments. A segment
+ * that crosses what `inside` marks, in projected metres, is left out: at 36 m
+ * a step it would cut straight through a building drawn in detail there.
  */
 export function terrainWire(
   tile: ParsedTile,
   groundRef: number,
   stride: number,
+  inside: (x: number, y: number) => boolean = () => false,
 ): WireBuffers {
   const { gw, grid, heights } = tile;
   const posts = Math.floor((gw - 1) / stride) + 1;
-  const segments = 2 * posts * (posts - 1);
-  const w = new WireWriter(segments);
 
   const at = (r: number, c: number): [number, number, number] => {
     const sr = Math.min(r * stride, gw - 1);
     const sc = Math.min(c * stride, gw - 1);
     return [sc * grid, -sr * grid, heights[sr * gw + sc] - groundRef];
   };
+  const pairs: Array<[[number, number, number], [number, number, number]]> = [];
+  for (let r = 0; r < posts; r++)
+    for (let c = 0; c < posts - 1; c++) pairs.push([at(r, c), at(r, c + 1)]);
+  for (let c = 0; c < posts; c++)
+    for (let r = 0; r < posts - 1; r++) pairs.push([at(r, c), at(r + 1, c)]);
 
-  for (let r = 0; r < posts; r++) {
-    for (let c = 0; c < posts - 1; c++) {
-      const a = at(r, c);
-      const b = at(r, c + 1);
-      w.segment(a[0], a[1], a[2], b[0], b[1], b[2], WIRE_GROUND);
-    }
-  }
-  for (let c = 0; c < posts; c++) {
-    for (let r = 0; r < posts - 1; r++) {
-      const a = at(r, c);
-      const b = at(r + 1, c);
-      w.segment(a[0], a[1], a[2], b[0], b[1], b[2], WIRE_GROUND);
-    }
-  }
+  const drawn = pairs.filter(
+    ([a, b]) =>
+      !CROSSINGS.some((k) =>
+        inside(
+          tile.x0 + a[0] + (b[0] - a[0]) * k,
+          tile.y1 + a[1] + (b[1] - a[1]) * k,
+        ),
+      ),
+  );
+  const w = new WireWriter(drawn.length);
+  for (const [a, b] of drawn)
+    w.segment(a[0], a[1], a[2], b[0], b[1], b[2], WIRE_GROUND);
+  return { positions: w.positions, colors: w.colors, segments: drawn.length };
+}
 
-  return { positions: w.positions, colors: w.colors, segments };
+/** The hill's mesh: every so many LiDAR posts, metres of reach, and its brightest line. */
+const HILL_STRIDE = 3;
+export const HILL_REACH = 250;
+const HILL_TINT = lerp(WIRE_GROUND, WIRE_DIM, 0.65);
+const PAGE: Rgb = hexToRgb("#05070a");
+
+/**
+ * The same ground four times finer round one place, fading into the page
+ * with distance: the wooded hill the Castillo stands on, as the LiDAR saw
+ * its trees. `inside` marks what is already drawn there and is left out.
+ * Null when the tile is out of reach.
+ */
+export function hillWire(
+  tile: ParsedTile,
+  groundRef: number,
+  centre: readonly [number, number],
+  inside: (x: number, y: number) => boolean,
+): WireBuffers | null {
+  const { gw, grid, heights } = tile;
+  // Most tiles are nowhere near: tell from the rectangle, before any post.
+  const side = (gw - 1) * grid;
+  const dx = Math.max(tile.x0 - centre[0], 0, centre[0] - tile.x0 - side);
+  const dy = Math.max(centre[1] - tile.y1, 0, tile.y1 - side - centre[1]);
+  if (Math.hypot(dx, dy) >= HILL_REACH) return null;
+
+  const posts = Math.floor((gw - 1) / HILL_STRIDE) + 1;
+  const point = (r: number, c: number) => {
+    const sr = Math.min(r * HILL_STRIDE, gw - 1);
+    const sc = Math.min(c * HILL_STRIDE, gw - 1);
+    const x = sc * grid;
+    const y = -sr * grid;
+    const px = tile.x0 + x;
+    const py = tile.y1 + y;
+    const near = 1 - Math.hypot(px - centre[0], py - centre[1]) / HILL_REACH;
+    return {
+      x,
+      y,
+      z: heights[sr * gw + sc] - groundRef,
+      near,
+      out: near <= 0 || !inside(px, py),
+    };
+  };
+  const mesh = Array.from({ length: posts * posts }, (_, i) =>
+    point(Math.floor(i / posts), i % posts),
+  );
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const join = (a: (typeof mesh)[number], b: (typeof mesh)[number]) => {
+    if (!a.out || !b.out || (a.near <= 0 && b.near <= 0)) return;
+    positions.push(a.x, a.y, a.z, b.x, b.y, b.z);
+    colors.push(...lerp(PAGE, HILL_TINT, Math.max(0, a.near)));
+    colors.push(...lerp(PAGE, HILL_TINT, Math.max(0, b.near)));
+  };
+  for (let r = 0; r < posts; r++)
+    for (let c = 0; c < posts; c++) {
+      const here = mesh[r * posts + c];
+      if (c + 1 < posts) join(here, mesh[r * posts + c + 1]);
+      if (r + 1 < posts) join(here, mesh[(r + 1) * posts + c]);
+    }
+  if (positions.length === 0) return null;
+  return {
+    positions: new Float32Array(positions),
+    colors: new Float32Array(colors),
+    segments: positions.length / 6,
+  };
 }

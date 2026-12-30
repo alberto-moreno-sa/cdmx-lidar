@@ -9,7 +9,7 @@
  * avenue was laid out to face. Pure maths, so the store, the controls and
  * vitest agree on where the line is.
  */
-import type { FlightPath, Vec2 } from "./corridor";
+import type { Finale, FlightPath, Vec2 } from "./corridor";
 
 /**
  * The avenue's centreline in projected metres (EPSG:6369), bearing 64°:
@@ -46,6 +46,23 @@ export const FLIGHT = {
   stations: 50,
 } as const;
 
+/**
+ * How the flight ends: over the corner of the Castillo's terrace, the long
+ * front on the esplanade and the end that faces the avenue both in view, the
+ * towers of Polanco behind. It looks 20 m along the building from the tower
+ * (castle.ts: CASTLE), nearer the middle of what is seen.
+ */
+export const FINALE = {
+  around: [480944.8, 2147373.4],
+  from: 0.84,
+  // Forty-eight degrees round from the avenue end (CASTLE.turn), to the south.
+  bearing: 0.3556 - 0.8378,
+  radius: 160,
+  up: 86,
+  targetZ: 55,
+  span: 0.92,
+} as const satisfies Finale;
+
 /** Unit vector up the avenue, south-west to north-east. */
 export const avenueDirection = (): Vec2 => {
   const dx = REFORMA_AXIS.to[0] - REFORMA_AXIS.from[0];
@@ -80,5 +97,10 @@ export const reformaFlight = (ground: number): FlightPath => {
   ]);
   // Degrees clockwise from north, of the way the flight goes.
   const heading = (Math.atan2(-ux, -uy) * 180) / Math.PI;
-  return { ground, heading: (heading + 360) % 360, stations };
+  return {
+    ground,
+    heading: (heading + 360) % 360,
+    stations,
+    finale: { ...FINALE, around: [...FINALE.around] },
+  };
 };

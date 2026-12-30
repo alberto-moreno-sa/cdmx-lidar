@@ -3,6 +3,7 @@ import { cameraPose, type FlightPath, type Vec2 } from "./corridor";
 import { orbitPose } from "./viewer";
 import {
   LANDMARKS,
+  formatFloors,
   formatHeight,
   formatPublished,
   matchLandmark,
@@ -93,5 +94,13 @@ describe("ringCentroid and formatHeight", () => {
     expect(formatHeight(236.1)).toBe("236.1 m");
     expect(formatPublished(246)).toBe("246 m");
     expect(formatPublished(163.7)).toBe("163.7 m");
+  });
+});
+
+describe("formatFloors", () => {
+  it("guesses the floors from the height, and never none", () => {
+    expect(formatFloors(74.9)).toBe("~23 floors");
+    expect(formatFloors(3)).toBe("~1 floor");
+    expect(formatFloors(0.4)).toBe("~1 floor");
   });
 });

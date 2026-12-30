@@ -3,12 +3,10 @@ import { useHover, useLandmarks, useViewer } from "./ciudadStore";
 import {
   LABELS_ID,
   LABEL_ATTR,
+  formatFloors,
   formatHeight,
   formatPublished,
 } from "./landmarks";
-
-/** Typical Mexico City floor-to-floor, for the derived floor count. */
-const FLOOR_M = 3.2;
 
 const PILL =
   "rounded-sm bg-[#05070a]/80 px-1.5 py-0.5 font-mono text-[10px] uppercase leading-tight tracking-[0.1em] backdrop-blur-[2px] sm:text-[11px]";
@@ -79,11 +77,10 @@ export const LandmarkLabels = () => {
               <span className="text-accent">{hover.name}</span>
             ) : null}
             <span>
-              {formatHeight(hover.h)} · ~
-              {Math.max(1, Math.round(hover.h / FLOOR_M))} pisos
+              {formatHeight(hover.h)} · {formatFloors(hover.h)}
             </span>
             <span className="text-text-muted">
-              {Math.round(hover.a).toLocaleString("es-MX")} m²
+              {Math.round(hover.a).toLocaleString("en-US")} m²
               {hover.use ? ` · ${hover.use}` : ""}
             </span>
           </span>

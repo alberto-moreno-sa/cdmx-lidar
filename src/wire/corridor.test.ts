@@ -4,6 +4,7 @@ import {
   type FlightPath,
   cameraPose,
   damp,
+  finaleProgress,
   flightProgress,
   scrollProgress,
   stationAt,
@@ -171,5 +172,43 @@ describe("damp", () => {
     const one = damp(0, 10, 6, 1 / 30);
     const two = damp(damp(0, 10, 6, 1 / 60), 10, 6, 1 / 60);
     expect(two).toBeCloseTo(one, 9);
+  });
+});
+
+describe("finaleProgress", () => {
+  it("is nothing on a line without a finale", () => {
+    expect(finaleProgress(1, path)).toBe(0);
+  });
+
+  it("starts where the finale does and is whole at the end", () => {
+    const finale = {
+      around: [479300, 2148700] as [number, number],
+      from: 0.8,
+      bearing: Math.PI / 2,
+      radius: 200,
+      up: 120,
+      targetZ: 70,
+      span: 0.6,
+    };
+    const round = { ...path, finale };
+    expect(finaleProgress(0.8, round)).toBe(0);
+    expect(finaleProgress(0.9, round)).toBeCloseTo(0.5, 9);
+    expect(finaleProgress(1, round)).toBe(1);
+    const origin = path.stations[0];
+    const { position, target } = cameraPose(1, round, origin);
+    expect(
+      Math.hypot(
+        position[0] + origin[0] - finale.around[0],
+        position[1] + origin[1] - finale.around[1],
+      ),
+    ).toBeCloseTo(finale.radius, 6);
+    expect(position[2]).toBeCloseTo(finale.up, 6);
+    // Due north of the place, looking straight at it.
+    expect(position[0] + origin[0]).toBeCloseTo(finale.around[0], 4);
+    expect(target).toEqual([
+      finale.around[0] - origin[0],
+      finale.around[1] - origin[1],
+      finale.targetZ,
+    ]);
   });
 });

@@ -246,3 +246,110 @@ export const keyNudge = (key: string, shift: boolean): Nudge | null => {
       return null;
   }
 };
+
+/**
+ * How a window that leaves the camera with the scroll wants the view in it.
+ * The camera flies for the whole screen; a window shows a part of that, so it
+ * says where on it the camera should look and how much should fit.
+ */
+export interface WindowView {
+  /** where the camera's axis falls across the window, 0 left to 1 right */
+  x: number;
+  /** and down it, 0 top to 1 bottom */
+  y: number;
+  /** scale of the view: below 1 more of the city fits */
+  zoom: number;
+  /** how much has to fit across the window, in screen heights: smaller than `zoom` when it takes that */
+  span?: number;
+}
+
+/**
+ * The view offset, in pixels, and the zoom that put the camera's axis where
+ * `view` wants it in the window. They come in with how much of the window is
+ * on screen, so it scrolls into view without a jump.
+ */
+export const windowView = (
+  rect: { left: number; top: number; right: number; bottom: number },
+  view: WindowView,
+  w: number,
+  h: number,
+): { x: number; y: number; zoom: number } => {
+  const height = rect.bottom - rect.top;
+  const width = rect.right - rect.left;
+  if (height <= 0 || width <= 0) return { x: 0, y: 0, zoom: 1 };
+  const shown = clamp01(
+    (Math.min(rect.bottom, h) - Math.max(rect.top, 0)) / Math.min(height, h),
+  );
+  const k = shown * shown * (3 - 2 * shown);
+  const zoom = view.span
+    ? Math.min(view.zoom, width / (h * view.span))
+    : view.zoom;
+  return {
+    x: (w / 2 - (rect.left + width * view.x)) * k,
+    y: (h / 2 - (rect.top + height * view.y)) * k,
+    zoom: 1 + (zoom - 1) * k,
+  };
+};
+
+/** On a wide screen without a column to clear, the flight looks at this share of the width. */
+const WIDE_AXIS = 0.675;
+/** …and beside a column, at least this share of what the column leaves. */
+const CLEAR_AXIS = 0.3;
+/** Pixels the veil takes to fade out past the column. */
+const VEIL_FADE = 160;
+/** The closing view never gets smaller than this. */
+const MIN_CLOSING_ZOOM = 0.28;
+
+/**
+ * Where across the screen the camera's axis falls, in pixels, and at what
+ * scale, on the page itself: the copy stands on the left, `column` pixels of
+ * it counting its margin (0 where it runs over the city), so the flight
+ * looks into what is left on the right. `closing` is how far into the finale
+ * the camera is, and `span` how wide that view is in screen heights: it is
+ * centred in the clear part of the screen, and made to fit it.
+ */
+export const stageView = (
+  w: number,
+  h: number,
+  column: number,
+  closing: number,
+  span: number,
+): { axis: number; zoom: number } => {
+  const wide = w > h ? w * WIDE_AXIS : w / 2;
+  if (column <= 0 || column >= w) return { axis: wide, zoom: 1 };
+  const clear = w - column;
+  const flying = Math.max(
+    wide,
+    column + Math.max(clear * CLEAR_AXIS, Math.min(VEIL_FADE, clear / 2)),
+  );
+  const left = column + Math.min(VEIL_FADE, clear) / 2;
+  const fit = Math.min(1, Math.max(MIN_CLOSING_ZOOM, (w - left) / (span * h)));
+  return {
+    axis: flying + ((left + w) / 2 - flying) * closing,
+    zoom: 1 + (fit - 1) * closing,
+  };
+};
+
+/** Retina at 2 renders 4× the pixels; 1.5 keeps lines crisp for a third less. */
+const MAX_RATIO = 1.5;
+/**
+ * …and never more pixels than a 1920 × 1080 screen takes at that: each one
+ * costs some fifty bytes with its four samples, its depth and the copies the
+ * browser hands on, and a 5K monitor has fifteen million of them.
+ */
+const MAX_PIXELS = 1920 * 1080 * MAX_RATIO * MAX_RATIO;
+
+/** Device pixels a CSS pixel for a canvas `w` × `h` on a screen that has `device` of them. */
+export const pixelRatio = (w: number, h: number, device: number): number =>
+  Math.max(
+    // Not below one: there the lines would come apart.
+    Math.min(1, device),
+    Math.min(device, MAX_RATIO, Math.sqrt(MAX_PIXELS / Math.max(1, w * h))),
+  );
+
+/** Pixels of the opaque part of the veil left over the canvas, so no seam shows. */
+const COVER_LAP = 2;
+
+/** How much of the screen's left the copy's column hides whole: whole pixels, and none where the copy runs over the city. */
+export const coveredWidth = (w: number, column: number): number =>
+  column > COVER_LAP && column < w ? Math.floor(column) - COVER_LAP : 0;
