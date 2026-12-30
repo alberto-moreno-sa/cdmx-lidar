@@ -2,4 +2,4 @@
 streaming tiles that the viewer in ``src/`` draws (see ``tiles.py`` for the format)."""
 
 #: The repository's release tag, shared with the npm package.
-__version__ = "0.5.0"
+__version__ = "0.6.0"
