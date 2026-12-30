@@ -259,7 +259,22 @@ export function Page() {
 ```
 
 The camera flies 50 stations down the avenue, 1.8 km from north-east of the
-Ángel to the Castillo de Chapultepec, as the page scrolls. The last sixth of the way leaves the line and comes down to the Castillo, over the corner of its terrace (`FINALE` in `src/wire/avenue.ts`). Where the copy stands on the left, put an empty element with `VEIL_COLUMN_ID` in the veil, as wide as that column and its margin: the camera then looks into what the column leaves, at any width (`stageView`), and the canvas only spans what the column leaves, so what the copy hides is not drawn (`coveredWidth`). `useVeilHole(ref, enabled)` cuts the element under `ref` out of the veil while it is on screen and hands the camera to the viewer (`ciudadStore.activateViewer()`), which is how a frame in the middle of a page shows the live city; inside that frame `nudge` and `keyNudge` move it a station back or forward, turn, tilt and zoom, from buttons or the keyboard. A window that should leave the camera with the scroll passes a third argument, `useVeilHole(ref, true, { x, y, zoom, span })`: where in the window the camera's axis falls, at what scale and how much has to fit across it, so a small window still frames what the flight looks at (`windowView`). `ciudadStore.setFocus(0–1)` dims the wire while something else has the page's attention (`cityDim`).
+Ángel to the Castillo de Chapultepec, as the page scrolls. The last sixth of the way leaves the line and comes down to the Castillo, over the corner of its terrace (`FINALE` in `src/wire/avenue.ts`). Where the copy stands on the left, put an empty element with `VEIL_COLUMN_ID` in the veil, as wide as that column and its margin: the camera then looks into what the column leaves, at any width (`stageView`), and the canvas only spans what the column leaves, so what the copy hides is not drawn (`coveredWidth`). `useVeilHole(ref, enabled)` cuts the element under `ref` out of the veil while it is on screen and hands the camera to the viewer (`ciudadStore.activateViewer()`), which is how a frame in the middle of a page shows the live city (see [Moving over the city](#moving-over-the-city)). A window that should leave the camera with the scroll passes a third argument, `useVeilHole(ref, true, { x, y, zoom, span })`: where in the window the camera's axis falls, at what scale and how much has to fit across it, so a small window still frames what the flight looks at (`windowView`). `ciudadStore.setFocus(0–1)` dims the wire while something else has the page's attention (`cityDim`).
+
+### Moving over the city
+
+`useViewerGestures(ref, { enabled, roam })` gives the element under `ref` the hands: it turns, moves and zooms the camera, which leaves the avenue and goes anywhere the tiles reach.
+
+| With     | Turns                           | Moves                               | Zooms                         |
+| -------- | ------------------------------- | ----------------------------------- | ----------------------------- |
+| trackpad | drag, or Option and two fingers | two fingers                         | pinch, at the pointer         |
+| mouse    | drag                            | Shift and drag, or the right button | the wheel, at the pointer     |
+| touch    | one finger, or two that twist   | two fingers                         | two fingers apart or together |
+| keys     | ← → and Q E, Shift ↑ ↓ to tilt  | ↑ ↓ and W A S D                     | + −                           |
+
+With `roam`, for a viewer that is the whole page, the wheel and the keys are the camera's wherever the pointer or the focus is. Without it, for a frame inside a page that scrolls, the page keeps the wheel and a thumb going up or down, two fingers on a touch screen only zoom, and the keys work while the frame has the focus. Give the element `touch-action: none` in the first case and `pan-y` in the second, and make it focusable.
+
+For buttons, `nudge(viewer, what, path)` is one step (`forward`, `slideLeft`, `up`, `in`…), and `holdNudge(what)` / `releaseNudge(what)` keep the camera going for as long as one is held. Moving takes the playhead with it, so a scrubber stays at the nearest point of the flight; `returnTo(t)` is the way back to the avenue, and `viewerBearing(viewer, path)` turns a compass. Whatever is laid over the viewer and marked with the `KEEP_CLEAR_ATTR` attribute is kept free of the towers' labels.
 
 ### Fetching ahead
 

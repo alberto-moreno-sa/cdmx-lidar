@@ -21,6 +21,8 @@ export interface FlightPath {
   /** degrees clockwise from north */
   heading: number;
   stations: Vec2[];
+  /** how much city there is to move over by hand, projected metres */
+  bounds?: { min: Vec2; max: Vec2 };
   /** what the flight comes down to at its end, if anything */
   finale?: Finale;
 }
@@ -175,6 +177,13 @@ export const cameraPose = (t: number, path: FlightPath, origin: Vec2): Pose =>
     ? finalePose(linePose(t, path, origin, 0), t, path.finale, origin)
     : linePose(t, path, origin, CAMERA.finaleRise);
 
+/** Where a line without a finale starts to lift. */
+const RISE_FROM = 0.82;
+
+/** Progress up to which the flight only slides along the line, its angle and height unchanged. */
+export const lineUntil = (path: FlightPath): number =>
+  path.finale ? path.finale.from : RISE_FROM;
+
 /** How far into the closing move the camera is, 0 to 1. */
 export const finaleProgress = (t: number, path: FlightPath): number =>
   path.finale ? smoothstep(path.finale.from, 1, clamp01(t)) : 0;
@@ -238,7 +247,7 @@ const linePose = (
   const y = sy - origin[1];
 
   // Without a finale, the last stretch lifts into an overview of the corridor.
-  const rise = finaleRise * smoothstep(0.82, 1, t);
+  const rise = finaleRise * smoothstep(RISE_FROM, 1, t);
 
   return {
     position: [

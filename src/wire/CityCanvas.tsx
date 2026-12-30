@@ -7,7 +7,7 @@
  * along the 50 flight stations as the page scrolls. Nothing blocks: the HTML
  * is already on screen, the reference grid draws on the first frame, and each
  * tile fades in as it lands. While the viewer frame is on screen the
- * camera is the viewer's instead (ciudadStore, viewer.ts): its playhead, its
+ * camera is the viewer's instead (ciudadStore, roam.ts): its playhead, its
  * orbit, and the corridor eased back to the centre of the screen. The same
  * footprints then also get glass faces (volumes.ts), the towers the tiles
  * name get a label placed over their roof each frame (landmarks.ts), and the
@@ -50,7 +50,7 @@ import {
 } from "./tileLoader";
 import { reformaFlight } from "./avenue";
 import { ciudadStore } from "./ciudadStore";
-import { fetchCityIndex, indexUrl } from "./cityIndex";
+import { fetchCityIndex, indexBounds, indexUrl } from "./cityIndex";
 import { CASTLE, castleBuffers, isCastle, onCastle } from "./castle";
 import { facadeDetail } from "./facades";
 import { monumentSegments } from "./monuments";
@@ -77,15 +77,17 @@ import { VEIL_COLUMN_ID } from "./useVeilHole";
 import {
   advancePlayhead,
   coveredWidth,
-  orbitPose,
   pixelRatio,
   stageView,
   windowView,
 } from "./viewer";
+import { FOV, advanceDrive, driveOf, viewerPose } from "./roam";
+import { heldFor } from "./holds";
 import { handOver } from "./handOver";
 import { UNIT, packColors, packPositions } from "./pack";
 import { buildingAt, buildingVolumes } from "./volumes";
 import {
+  KEEP_CLEAR_ATTR,
   LABEL_ATTR,
   MONUMENTS,
   matchLandmark,
@@ -127,6 +129,10 @@ const TERRAIN_STRIDE = 12;
 const CONCURRENCY = 8;
 /** Camera follow rate; ~95% of the way to the target in two thirds of a second. */
 const CAMERA_LAMBDA = 4.5;
+/** …and while the visitor has it in hand: close behind the fingers, with just enough ease to hide their steps. */
+const HAND_LAMBDA = 13;
+/** How long after the last move by hand the camera is still in it, so it lands as it was led. */
+const HAND_MS = 500;
 /** Each tile fades in over this long after it lands. */
 const FADE_MS = 900;
 const EDGE_OPACITY = 0.95;
@@ -147,6 +153,8 @@ const LABEL_RISE = 10;
 const LABEL_MARGIN = 8;
 /** Pixels a frame's corner captions take at its top and bottom, kept clear of labels. */
 const LABEL_CAPTION = 30;
+/** Pixels a label stays away from what the page lays over the viewer: its backing can fade out past its edge. */
+const KEEP_CLEAR_PX = 20;
 /**
  * Traffic runs this much faster than the speeds it was dealt. Seen from a
  * kilometre up the corridor a car at 15 m/s crosses the frame in a minute;
@@ -582,7 +590,7 @@ export default function CityCanvas() {
     const scene = new Scene();
     scene.fog = new Fog(BACKGROUND, FOG_NEAR, FOG_FAR);
 
-    const camera = new PerspectiveCamera(48, 1, 1, 12000);
+    const camera = new PerspectiveCamera(FOV, 1, 1, 12000);
     camera.up.set(0, 0, 1);
 
     // The tiles run ~4.3 km west and ~1.2 km east of the first station, and
@@ -744,8 +752,19 @@ export default function CityCanvas() {
             if (id) labelEls.set(id, el);
           });
       }
+      // What the page lays over the viewer is taken before any label is.
       const placed: Array<{ x0: number; x1: number; y0: number; y1: number }> =
-        [];
+        show
+          ? [...document.querySelectorAll(`[${KEEP_CLEAR_ATTR}]`)].map((o) => {
+              const r = o.getBoundingClientRect();
+              return {
+                x0: r.left - KEEP_CLEAR_PX,
+                x1: r.right + KEEP_CLEAR_PX,
+                y0: r.top - KEEP_CLEAR_PX,
+                y1: r.bottom + KEEP_CLEAR_PX,
+              };
+            })
+          : [];
       const fits = (x0: number, x1: number, y0: number, y1: number) =>
         placed.every(
           (p) => p.x1 <= x0 || p.x0 >= x1 || p.y1 <= y0 || p.y0 >= y1,
@@ -979,7 +998,7 @@ export default function CityCanvas() {
       try {
         const index = await fetchCityIndex(indexUrl(), signal, ahead.index);
         // The flight is the avenue's (avenue.ts); the index gives the ground.
-        setPath(reformaFlight(index.flight.ground));
+        setPath(reformaFlight(index.flight.ground, indexBounds(index)));
         ciudadStore.addLandmarks([...MONUMENTS]);
         monuments = monumentWires(state.origin);
         scene.add(monuments);
@@ -1046,19 +1065,28 @@ export default function CityCanvas() {
           ciudadStore.setViewer(advancePlayhead(viewer.t, dt));
           viewer = ciudadStore.getViewer();
         }
+        const held = viewer.active ? heldFor(now) : [];
+        if (held.length > 0) {
+          ciudadStore.steer(
+            advanceDrive(viewer, state.path, driveOf(held), dt),
+          );
+          viewer = ciudadStore.getViewer();
+        }
         const p = ciudadStore.getFlightT();
-        const flight = cameraPose(p, state.path, state.origin);
         const pose = viewer.active
-          ? orbitPose(flight, viewer.yaw, viewer.pitch, viewer.zoom)
-          : flight;
+          ? viewerPose(viewer, state.path, state.origin)
+          : cameraPose(p, state.path, state.origin);
+        const inHand =
+          viewer.active && now - ciudadStore.getSteeredAt() < HAND_MS;
+        const lambda = inHand ? HAND_LAMBDA : CAMERA_LAMBDA;
         if (!state.snapped) {
           cur.pos.set(...pose.position);
           cur.tgt.set(...pose.target);
           state.snapped = true;
           dirty = true;
         } else {
-          const a = dampVec(cur.pos, pose.position, CAMERA_LAMBDA, dt);
-          const b = dampVec(cur.tgt, pose.target, CAMERA_LAMBDA, dt);
+          const a = dampVec(cur.pos, pose.position, lambda, dt);
+          const b = dampVec(cur.tgt, pose.target, lambda, dt);
           if (a > 0.02 || b > 0.02) dirty = true;
         }
         camera.position.copy(cur.pos);

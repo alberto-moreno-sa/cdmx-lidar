@@ -15,6 +15,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { stationIndex, type FlightPath } from "./corridor";
+import { releaseHolds } from "./holds";
 import type { Landmark } from "./landmarks";
 import {
   INITIAL_VIEWER,
@@ -104,6 +105,8 @@ let focus = 0;
 let path: FlightPath | null = null;
 let load: LoadState = INITIAL_LOAD;
 let viewer: ViewerState = INITIAL_VIEWER;
+/** When the visitor last moved the camera by hand (`steer`). */
+let steeredAt = -Infinity;
 let landmarks: Landmark[] = NO_LANDMARKS;
 let pointer: PointerState | null = null;
 let hover: HoverState | null = null;
@@ -176,6 +179,7 @@ export const ciudadStore = {
   deactivateViewer() {
     if (!viewer.active) return;
     viewer = { ...viewer, active: false, playing: false };
+    releaseHolds();
     pointer = null;
     if (hover) hover = null;
     syncStation();
@@ -187,6 +191,12 @@ export const ciudadStore = {
     syncStation();
     emit();
   },
+  /** `setViewer` for a gesture or a held control: the canvas keeps the camera right under the hand for as long as they come. */
+  steer(patch: Partial<ViewerState>) {
+    steeredAt = performance.now();
+    ciudadStore.setViewer(patch);
+  },
+  getSteeredAt: () => steeredAt,
   getLandmarks: () => landmarks,
   /** The canvas found these in a tile; each id lands once. */
   addLandmarks(found: Landmark[]) {
@@ -245,6 +255,8 @@ export const ciudadStore = {
     focus = 0;
     path = null;
     viewer = INITIAL_VIEWER;
+    steeredAt = -Infinity;
+    releaseHolds();
     landmarks = NO_LANDMARKS;
     pointer = null;
     hover = null;
@@ -260,6 +272,8 @@ const serverStation = () => 0;
 const serverPath = (): FlightPath | null => null;
 const serverLoad = () => INITIAL_LOAD;
 const serverViewer = () => INITIAL_VIEWER;
+const viewerActive = (): boolean => viewer.active;
+const serverViewerActive = () => false;
 const serverLandmarks = () => NO_LANDMARKS;
 const serverHover = (): HoverState | null => null;
 const serverTraffic = (): TrafficSummary | null => null;
@@ -275,6 +289,10 @@ export const useLoadState = (): LoadState =>
 
 export const useViewer = (): ViewerState =>
   useSyncExternalStore(subscribe, ciudadStore.getViewer, serverViewer);
+
+/** Whether the viewer has the camera, without a render for every move it makes. */
+export const useViewerActive = (): boolean =>
+  useSyncExternalStore(subscribe, viewerActive, serverViewerActive);
 
 export const useLandmarks = (): Landmark[] =>
   useSyncExternalStore(subscribe, ciudadStore.getLandmarks, serverLandmarks);

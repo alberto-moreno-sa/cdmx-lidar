@@ -3,8 +3,11 @@ import {
   useLoadState,
   useStation,
   useTraffic,
+  useViewer,
 } from "./ciudadStore";
 import { stationAt } from "./corridor";
+import { KEEP_CLEAR_ATTR } from "./landmarks";
+import { viewerPlace } from "./roam";
 import { cx } from "../cx";
 import { formatMetres } from "./geojson";
 
@@ -44,11 +47,15 @@ export const Hud = ({
   const path = useFlightPath();
   const load = useLoadState();
   const traffic = useTraffic();
+  const viewer = useViewer();
 
   const count = path?.stations.length ?? DEFAULT_STATION_COUNT;
-  const coords = path
-    ? stationAt(station / Math.max(1, count - 1), path.stations)
-    : null;
+  // The station's own place or, with the viewer in hand, the camera's.
+  const coords = !path
+    ? null
+    : viewer.active
+      ? viewerPlace(viewer, path)
+      : stationAt(station / Math.max(1, count - 1), path.stations);
 
   const streamLine = still
     ? "STILL VIEW · A CAPTURE OF THE LIVE VIEWER"
@@ -60,6 +67,7 @@ export const Hud = ({
 
   return (
     <aside
+      {...{ [KEEP_CLEAR_ATTR]: "" }}
       aria-label="Corridor readout"
       className={cx(
         "pointer-events-none fixed right-4 top-12 z-20 max-w-[min(92vw,36rem)] text-balance text-right font-mono text-[9px] uppercase leading-relaxed tracking-[0.1em] text-accent/80 sm:right-6 sm:top-6 sm:text-[11px] sm:tracking-[0.14em]",

@@ -1,5 +1,5 @@
 import { cx } from "../cx";
-import { useHover, useLandmarks, useViewer } from "./ciudadStore";
+import { useHover, useLandmarks, useViewerActive } from "./ciudadStore";
 import {
   LABELS_ID,
   LABEL_ATTR,
@@ -26,14 +26,14 @@ const PILL =
 export const LandmarkLabels = () => {
   const landmarks = useLandmarks();
   const hover = useHover();
-  const viewer = useViewer();
+  const active = useViewerActive();
   return (
     <div
       id={LABELS_ID}
       aria-hidden="true"
       className={cx(
         "pointer-events-none absolute inset-0 transition-opacity duration-500",
-        viewer.active ? "opacity-100" : "opacity-0",
+        active ? "opacity-100" : "opacity-0",
       )}
     >
       {landmarks.map((l) => (

@@ -193,3 +193,5 @@ export const formatPublished = (m: number): string =>
 export const LABELS_ID = "ciudad-labels";
 /** Each label carries its landmark's id here, for CityCanvas to place it. */
 export const LABEL_ATTR = "data-landmark";
+/** Marks what a page lays over the viewer (the HUD, its controls), so no label prints under it. */
+export const KEEP_CLEAR_ATTR = "data-keep-clear";

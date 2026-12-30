@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchCityIndex, type CityIndex } from "./cityIndex";
+import { fetchCityIndex, indexBounds, type CityIndex } from "./cityIndex";
 
 const INDEX: CityIndex = {
   nx: 1,
@@ -57,5 +57,21 @@ describe("fetchCityIndex", () => {
         Promise.resolve(Response.json(INDEX)),
       ),
     ).rejects.toMatchObject({ name: "AbortError" });
+  });
+});
+
+describe("indexBounds", () => {
+  it("is the box the tiles fill, a margin in", () => {
+    const { min, max } = indexBounds({
+      ...INDEX,
+      nx: 11,
+      ny: 7,
+      x0: 478500,
+      y1: 2150000,
+    });
+    expect(min[0]).toBeGreaterThan(478500);
+    expect(max[0]).toBeLessThan(484000);
+    expect(min[1]).toBeGreaterThan(2146500);
+    expect(max[1]).toBeLessThan(2150000);
   });
 });

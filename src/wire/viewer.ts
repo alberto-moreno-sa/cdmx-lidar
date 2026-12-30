@@ -1,5 +1,5 @@
 /**
- * wire/viewer.ts — The maths of the viewer frame: orbit, playhead, nudges.
+ * wire/viewer.ts — The maths of the viewer frame: orbit, playhead, window.
  *
  * Inside the frame the camera that flies the page can be taken by hand: the
  * flight's pose for a point on the line is orbited around its own target
@@ -8,13 +8,21 @@
  * DOM or three.js, so the canvas, the frame and vitest agree on every
  * number.
  */
-import { CAMERA, stationIndex, type Pose, type Vec3 } from "./corridor";
+import {
+  CAMERA,
+  stationIndex,
+  type Pose,
+  type Vec2,
+  type Vec3,
+} from "./corridor";
 
 export interface ViewerState {
   /** the frame is on screen and owns the camera */
   active: boolean;
   /** 0–1 along the flight line */
   t: number;
+  /** metres east and north the visitor has carried the camera off the line (roam.ts) */
+  pan: Vec2;
   /** radians around the target, positive counter-clockwise seen from above */
   yaw: number;
   /** radians added to the rig's elevation above the target */
@@ -42,6 +50,7 @@ export const VIEWER_ZOOM = 1.25;
 export const INITIAL_VIEWER: ViewerState = {
   active: false,
   t: 0,
+  pan: [0, 0],
   yaw: 0,
   pitch: VIEWER_PITCH,
   zoom: VIEWER_ZOOM,
@@ -92,8 +101,8 @@ export const clampPitch = (pitch: number): number =>
 
 /**
  * The flight's pose, turned by `yaw` around its target, tilted by `pitch`
- * and brought `zoom` times closer. The target never moves, so whatever the
- * visitor does the view stays on the avenue.
+ * and brought `zoom` times closer. The target never moves: going anywhere is
+ * roam.ts's.
  */
 export const orbitPose = (
   pose: Pose,
@@ -169,82 +178,6 @@ export const holePolygon = (
   const r = px(right);
   const b = px(bottom);
   return `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${l} ${t}, ${l} ${b}, ${r} ${b}, ${r} ${t}, ${l} ${t})`;
-};
-
-/** One press of a movement control: a station along the line, a turn, a tilt, a zoom step. */
-export type Nudge =
-  "back" | "forward" | "left" | "right" | "up" | "down" | "in" | "out";
-
-/** Radians a turn moves the camera round its target: 12°, thirty presses a circle. */
-export const TURN_STEP = Math.PI / 15;
-/** Radians a tilt raises or lowers the camera: 4.5°. */
-export const TILT_STEP = Math.PI / 40;
-/** Factor a zoom step closes in by. */
-export const ZOOM_STEP = 1.25;
-
-/** A yaw kept in (-π, π], so a full circle of turns comes home. */
-export const wrapYaw = (yaw: number): number =>
-  Math.atan2(Math.sin(yaw), Math.cos(yaw));
-
-/**
- * The change a movement control makes, for the store: the controls under
- * the frame and the arrow keys on it both press these. Moving goes a
- * station at a time along the flight line, in the frame's own count;
- * turning left takes the camera anticlockwise round its target, so the
- * view pans left; every press takes the camera from the scroll (touched)
- * and stops the flight.
- */
-export const nudge = (
-  viewer: ViewerState,
-  what: Nudge,
-  count: number,
-): Partial<ViewerState> => {
-  const last = Math.max(1, count - 1);
-  const station = Math.round(viewer.t * last);
-  const patch: Partial<ViewerState> = { playing: false, touched: true };
-  switch (what) {
-    case "back":
-      return { ...patch, t: Math.max(0, station - 1) / last };
-    case "forward":
-      return { ...patch, t: Math.min(last, station + 1) / last };
-    case "left":
-      return { ...patch, yaw: wrapYaw(viewer.yaw + TURN_STEP) };
-    case "right":
-      return { ...patch, yaw: wrapYaw(viewer.yaw - TURN_STEP) };
-    case "up":
-      return { ...patch, pitch: clampPitch(viewer.pitch + TILT_STEP) };
-    case "down":
-      return { ...patch, pitch: clampPitch(viewer.pitch - TILT_STEP) };
-    case "in":
-      return { ...patch, zoom: clampZoom(viewer.zoom * ZOOM_STEP) };
-    case "out":
-      return { ...patch, zoom: clampZoom(viewer.zoom / ZOOM_STEP) };
-  }
-};
-
-/**
- * The nudge a key on the frame makes, or null for any other key: the arrows
- * turn and step, Shift with up or down tilts, plus and minus zoom.
- */
-export const keyNudge = (key: string, shift: boolean): Nudge | null => {
-  switch (key) {
-    case "ArrowLeft":
-      return "left";
-    case "ArrowRight":
-      return "right";
-    case "ArrowUp":
-      return shift ? "up" : "forward";
-    case "ArrowDown":
-      return shift ? "down" : "back";
-    case "+":
-    case "=":
-      return "in";
-    case "-":
-    case "_":
-      return "out";
-    default:
-      return null;
-  }
 };
 
 /**

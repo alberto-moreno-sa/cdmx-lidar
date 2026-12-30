@@ -19,6 +19,7 @@ export {
   useFlightPath,
   useLoadState,
   useViewer,
+  useViewerActive,
   useLandmarks,
   useHover,
   useTraffic,
@@ -76,19 +77,35 @@ export {
   playheadLabel,
   zoomLabel,
   holePolygon,
+} from "./wire/viewer";
+export type { ViewerState, WindowView } from "./wire/viewer";
+export {
+  FOV,
+  NO_PAN,
   TURN_STEP,
   TILT_STEP,
   ZOOM_STEP,
   wrapYaw,
   nudge,
   keyNudge,
-} from "./wire/viewer";
-export type { ViewerState, Nudge, WindowView } from "./wire/viewer";
+  viewerPose,
+  viewerPlace,
+  viewerBearing,
+  travel,
+  dragCity,
+  turnCity,
+  zoomAt,
+  returnTo,
+} from "./wire/roam";
+export type { Aim, Nudge } from "./wire/roam";
+export { holdNudge, releaseNudge, releaseHolds, HOLD_MS } from "./wire/holds";
+export { useViewerGestures } from "./wire/useViewerGestures";
 export {
   LANDMARKS,
   MONUMENTS,
   LABELS_ID,
   LABEL_ATTR,
+  KEEP_CLEAR_ATTR,
   matchLandmark,
   nearestStation,
   yawToward,

@@ -9,23 +9,17 @@ import {
   type Vec3,
 } from "./corridor";
 import {
-  INITIAL_VIEWER,
   ORBIT,
   PLAY_SECONDS,
-  TILT_STEP,
-  TURN_STEP,
   advancePlayhead,
   clampPitch,
   coveredWidth,
   holePolygon,
-  keyNudge,
-  nudge,
   orbitPose,
   pinchZoom,
   pixelRatio,
   playheadLabel,
   zoomLabel,
-  type ViewerState,
   stageView,
   windowView,
 } from "./viewer";
@@ -142,60 +136,6 @@ describe("holePolygon", () => {
   it("traces the viewport, then the frame, even-odd", () => {
     expect(holePolygon(10, 20.04, 110, 220)).toBe(
       "polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 10px 20px, 10px 220px, 110px 220px, 110px 20px, 10px 20px)",
-    );
-  });
-});
-
-describe("nudge", () => {
-  const v: ViewerState = {
-    ...INITIAL_VIEWER,
-    active: true,
-    t: 0.5,
-    yaw: 0.6,
-    pitch: 0,
-    zoom: 1.6,
-  };
-
-  it("moves a station at a time and stops at the ends", () => {
-    expect(nudge(v, "forward", 50)).toMatchObject({
-      t: 26 / 49,
-      playing: false,
-      touched: true,
-    });
-    expect(nudge(v, "back", 50).t).toBe(24 / 49);
-    expect(nudge({ ...v, t: 1 }, "forward", 50).t).toBe(1);
-    expect(nudge({ ...v, t: 0 }, "back", 50).t).toBe(0);
-  });
-
-  it("turns left anticlockwise, and a circle of turns comes home", () => {
-    expect(nudge(v, "left", 50).yaw).toBeCloseTo(0.6 + TURN_STEP, 12);
-    expect(nudge(v, "right", 50).yaw).toBeCloseTo(0.6 - TURN_STEP, 12);
-    let yaw = v.yaw;
-    for (let i = 0; i < 30; i++) yaw = nudge({ ...v, yaw }, "left", 50).yaw!;
-    expect(yaw).toBeCloseTo(v.yaw, 9);
-    expect(Math.abs(yaw)).toBeLessThanOrEqual(Math.PI);
-  });
-
-  it("reads the frame's keys", () => {
-    expect(keyNudge("ArrowLeft", false)).toBe("left");
-    expect(keyNudge("ArrowUp", false)).toBe("forward");
-    expect(keyNudge("ArrowUp", true)).toBe("up");
-    expect(keyNudge("ArrowDown", true)).toBe("down");
-    expect(keyNudge("+", false)).toBe("in");
-    expect(keyNudge("-", false)).toBe("out");
-    expect(keyNudge("a", false)).toBeNull();
-    expect(keyNudge("Tab", false)).toBeNull();
-  });
-
-  it("tilts and zooms within the orbit's limits", () => {
-    expect(nudge(v, "up", 50).pitch).toBeCloseTo(TILT_STEP, 12);
-    expect(nudge({ ...v, pitch: 9 }, "up", 50).pitch).toBe(clampPitch(9));
-    expect(nudge(v, "in", 50).zoom).toBeCloseTo(2, 12);
-    expect(nudge({ ...v, zoom: ORBIT.maxZoom }, "in", 50).zoom).toBe(
-      ORBIT.maxZoom,
-    );
-    expect(nudge({ ...v, zoom: ORBIT.minZoom }, "out", 50).zoom).toBe(
-      ORBIT.minZoom,
     );
   });
 });

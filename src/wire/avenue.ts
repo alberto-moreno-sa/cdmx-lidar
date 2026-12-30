@@ -82,9 +82,13 @@ export const distanceToAvenue = (x: number, y: number): number => {
 /**
  * The flight path: FLIGHT.stations points FLIGHT.length / (stations − 1)
  * apart down the avenue's axis, heading south-west, with `ground` (metres
- * above the ellipsoid the scene calls z = 0) from the LiDAR index.
+ * above the ellipsoid the scene calls z = 0) and `bounds`, how much city
+ * there is, from the LiDAR index.
  */
-export const reformaFlight = (ground: number): FlightPath => {
+export const reformaFlight = (
+  ground: number,
+  bounds?: FlightPath["bounds"],
+): FlightPath => {
   const [ux, uy] = avenueDirection();
   const [ax, ay] = REFORMA_AXIS.to;
   const sx = ax + ux * FLIGHT.lead;
@@ -101,6 +105,7 @@ export const reformaFlight = (ground: number): FlightPath => {
     ground,
     heading: (heading + 360) % 360,
     stations,
+    ...(bounds ? { bounds } : {}),
     finale: { ...FINALE, around: [...FINALE.around] },
   };
 };

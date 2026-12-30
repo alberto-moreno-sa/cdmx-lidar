@@ -2,7 +2,7 @@
  * wire/cityIndex.ts — `index.json`: the tile grid and the flight's ground.
  */
 import { cityDataUrl } from "../data";
-import type { Vec2 } from "./corridor";
+import type { FlightPath, Vec2 } from "./corridor";
 
 export interface CityIndex {
   nx: number;
@@ -13,6 +13,17 @@ export interface CityIndex {
   tiles: Array<{ tx: number; ty: number; n: number; bytes: number }>;
   flight: { ground: number; heading: number; stations: Vec2[] };
 }
+
+/** How far inside the last tiles the visitor is kept, metres: there is city to see past where they look. */
+const EDGE_MARGIN = 300;
+
+/** The box the tiles fill, a margin in: as far as the viewer can be taken by hand. */
+export const indexBounds = (
+  i: Pick<CityIndex, "nx" | "ny" | "x0" | "y1" | "tile">,
+): NonNullable<FlightPath["bounds"]> => ({
+  min: [i.x0 + EDGE_MARGIN, i.y1 - i.ny * i.tile + EDGE_MARGIN],
+  max: [i.x0 + i.nx * i.tile - EDGE_MARGIN, i.y1 - EDGE_MARGIN],
+});
 
 /** Where the real data lives; setCityDataBase (data.ts) points it elsewhere. */
 export const indexUrl = (): string => cityDataUrl("index.json");
