@@ -1,13 +1,8 @@
-"""Measure building heights from a LiDAR surface and terrain model.
+"""Building heights from a LiDAR surface and terrain model.
 
-Overture carries height information for about 7% of the buildings along Paseo
-de la Reforma, so instead of trusting the attribute this measures every footprint:
-rasterise it onto the 1.5 m grid, take a high percentile of the surface model
-inside it, and subtract the median terrain under the same footprint.
-
-The percentile matters. A maximum would latch onto antennas, lift housings and
-stray returns; the median would sit halfway down a pitched roof. The 85th
-percentile lands on the roof deck for both flat and pitched buildings.
+Height = 85th percentile of the surface inside the footprint, minus the median
+terrain under it. A maximum would pick up antennas and lift housings; a median
+sits halfway down a pitched roof.
 """
 from __future__ import annotations
 
@@ -25,7 +20,7 @@ MIN_CELLS = 4
 
 @dataclass
 class Measurement:
-    """One building's measured extent, in metres above the projection's datum."""
+    """Metres above the projection's datum."""
 
     top: float
     base: float
@@ -41,10 +36,8 @@ def measure(
     roof_percentile: int = ROOF_PERCENTILE,
     progress: bool = True,
 ) -> list[Measurement | None]:
-    """Measure each footprint. Entries are None where there is too little data."""
-    if surface.shape != terrain.shape or abs(surface.x0 - terrain.x0) > 1e-6:
-        terrain = _align(terrain, surface)
-
+    """None for footprints with too little data."""
+    terrain = align(terrain, surface)
     h, w = surface.shape
     out: list[Measurement | None] = []
     done = 0
@@ -87,8 +80,10 @@ def measure(
     return out
 
 
-def _align(src: Raster, ref: Raster) -> Raster:
-    """Place ``src`` onto ``ref``'s grid so the two can be indexed together."""
+def align(src: Raster, ref: Raster) -> Raster:
+    """Place ``src`` onto ``ref``'s grid."""
+    if src.shape == ref.shape and abs(src.x0 - ref.x0) < 1e-6 and abs(src.y1 - ref.y1) < 1e-6:
+        return src
     out = np.full(ref.shape, np.nan, np.float32)
     dc = int(round((src.x0 - ref.x0) / ref.step))
     dr = int(round((ref.y1 - src.y1) / ref.step))
@@ -102,12 +97,9 @@ def _align(src: Raster, ref: Raster) -> Raster:
 
 
 def is_needle(m: Measurement, max_slenderness: float = 6.0, min_area: float = 500.0) -> bool:
-    """True for a tiny footprint carrying an implausible height.
+    """True for a tiny footprint that picked up a taller neighbour's roof.
 
-    These happen when a fragmentary footprint overlaps a taller neighbour and
-    picks up its roof. Real towers on Reforma run 2.3–5.1 on height/√area and
-    none has a footprint under 500 m², so the pair of thresholds removes the
-    artefacts without touching a genuine building.
+    Real towers on Reforma run 2.3–5.1 on height/√area, none under 500 m².
     """
     return m.height / math.sqrt(max(m.area, 1)) > max_slenderness and m.area < min_area
 
@@ -115,7 +107,7 @@ def is_needle(m: Measurement, max_slenderness: float = 6.0, min_area: float = 50
 def validate(
     measured: list[Measurement | None], overture_height: list[float | None]
 ) -> dict:
-    """Compare against whatever heights Overture did carry, as a sanity check."""
+    """Compare against the heights Overture does carry."""
     pairs = [
         (m.height, float(o))
         for m, o in zip(measured, overture_height)

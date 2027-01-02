@@ -6,7 +6,6 @@ import {
   damp,
   finaleProgress,
   flightProgress,
-  scrollProgress,
   stationAt,
   stationIndex,
 } from "./corridor";
@@ -22,32 +21,22 @@ const path: FlightPath = {
   ],
 };
 
-describe("scrollProgress", () => {
-  it("maps the scrollable range onto [0, 1] and clamps", () => {
-    expect(scrollProgress(0, 5000, 1000)).toBe(0);
-    expect(scrollProgress(2000, 5000, 1000)).toBe(0.5);
-    expect(scrollProgress(4000, 5000, 1000)).toBe(1);
-    expect(scrollProgress(9000, 5000, 1000)).toBe(1);
-    expect(scrollProgress(-50, 5000, 1000)).toBe(0);
+describe("flightProgress", () => {
+  // 4000 px of scroll, with a 1000 px hold that counts for a tenth.
+  const hold = { start: 2000, end: 3000, drift: 0.1 };
+
+  it("maps the scrollable range onto [0, 1] and clamps without a hold", () => {
+    for (const hold of [undefined, null]) {
+      expect(flightProgress(0, 5000, 1000, hold)).toBe(0);
+      expect(flightProgress(2000, 5000, 1000, hold)).toBe(0.5);
+      expect(flightProgress(4000, 5000, 1000, hold)).toBe(1);
+      expect(flightProgress(9000, 5000, 1000, hold)).toBe(1);
+      expect(flightProgress(-50, 5000, 1000, hold)).toBe(0);
+    }
   });
 
   it("is zero when nothing can scroll", () => {
-    expect(scrollProgress(0, 800, 1000)).toBe(0);
-  });
-});
-
-describe("flightProgress", () => {
-  // 5000 px document, 1000 px viewport: 4000 px of scroll, a 1000 px hold
-  // from 2000 to 3000 that counts for a tenth, so 3100 px "walk" the line.
-  const hold = { start: 2000, end: 3000, drift: 0.1 };
-
-  it("matches scrollProgress without a hold", () => {
-    for (const y of [0, 1234, 4000, 9000]) {
-      expect(flightProgress(y, 5000, 1000)).toBe(scrollProgress(y, 5000, 1000));
-      expect(flightProgress(y, 5000, 1000, null)).toBe(
-        scrollProgress(y, 5000, 1000),
-      );
-    }
+    expect(flightProgress(0, 800, 1000)).toBe(0);
   });
 
   it("still runs 0 → 1 over the whole document", () => {
@@ -63,14 +52,12 @@ describe("flightProgress", () => {
     expect(before).toBeCloseTo(2000 / 3100, 9);
     expect(mid).toBeCloseTo(2050 / 3100, 9);
     expect(after).toBeCloseTo(2100 / 3100, 9);
-    // A tenth of the motion for the same scroll.
     expect(after - before).toBeCloseTo((before - 0) / 2 / 10, 9);
     expect(flightProgress(1999, 5000, 1000, hold)).toBeLessThan(before);
     expect(flightProgress(3001, 5000, 1000, hold)).toBeGreaterThan(after);
   });
 
   it("is stretched after the hold so nothing is lost", () => {
-    // 3000 → 4000 covers the remaining 1000 of the 3100 walked.
     expect(flightProgress(3500, 5000, 1000, hold)).toBeCloseTo(2600 / 3100, 9);
   });
 
@@ -102,7 +89,7 @@ describe("stationAt", () => {
 
   it("interpolates linearly between neighbours", () => {
     const [x, y] = stationAt(0.5, path.stations);
-    // 0.5 × 3 segments = 1.5 → midway between stations 1 and 2.
+    // Midway between stations 1 and 2.
     expect(x).toBeCloseTo((479245.2 + 479333) / 2, 6);
     expect(y).toBeCloseTo((2148719.5 + 2148704) / 2, 6);
   });
@@ -130,12 +117,9 @@ describe("cameraPose", () => {
     const h = (100 * Math.PI) / 180;
     const dx = Math.sin(h);
     const dy = Math.cos(h);
-    // Camera sits CAMERA.back metres behind the station (against the
-    // heading) and CAMERA.side metres to the right of it: (dy, -dx).
     expect(position[0]).toBeCloseTo(-dx * CAMERA.back + dy * CAMERA.side, 6);
     expect(position[1]).toBeCloseTo(-dy * CAMERA.back - dx * CAMERA.side, 6);
     expect(position[2]).toBeCloseTo(CAMERA.up, 6);
-    // ...and looks ahead of it.
     expect(target[0]).toBeCloseTo(dx * CAMERA.ahead, 6);
     expect(target[1]).toBeCloseTo(dy * CAMERA.ahead, 6);
     expect(target[2]).toBe(CAMERA.targetZ);
@@ -203,7 +187,6 @@ describe("finaleProgress", () => {
       ),
     ).toBeCloseTo(finale.radius, 6);
     expect(position[2]).toBeCloseTo(finale.up, 6);
-    // Due north of the place, looking straight at it.
     expect(position[0] + origin[0]).toBeCloseTo(finale.around[0], 4);
     expect(target).toEqual([
       finale.around[0] - origin[0],

@@ -60,7 +60,6 @@ describe("yawToward", () => {
   it("swings the camera to the far side of its target from the point", () => {
     const t = 0.5;
     const pose = cameraPose(t, path, path.stations[0]);
-    // A tower 500 m south of the look-ahead target.
     const tower: Vec2 = [
       pose.target[0] + path.stations[0][0],
       pose.target[1] + path.stations[0][1] - 500,

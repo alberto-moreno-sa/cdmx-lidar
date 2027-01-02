@@ -1,21 +1,6 @@
 /**
- * wire/StaticCity.tsx — The city as a picture, for a browser that cannot
- * draw it.
- *
- * A capture of the live stage at station 00 — the hero's own view, up the
- * avenue to the Ángel, with the traffic in place — shown where WebGL 2 is
- * missing or software-rendered, where DecompressionStream is missing, where the
- * context was lost, or where motion is reduced. Two captures, one per orientation, because the stage
- * frames the city differently on a phone (the corridor up the middle): a landscape WebP in three widths and a portrait one in
- * two. Decorative: the copy carries the content, and the stage names the
- * picture.
- *
- * To regenerate after a change to the look (the README's "Regenerating the
- * stills"): load a page with the live stage at 2400×1350 and at 1080×1920,
- * wait for the tiles and the traffic, take the veil's column out so the canvas
- * spans the stage, hide everything but the canvas (the veil included, it is applied again on top of this
- * picture) and capture the canvas; encode with cwebp at 2400, 1600 and
- * 1000 px wide, and at 1080 and 720.
+ * Stills of station 00, for browsers that can't draw the city. See
+ * "Regenerating the stills" in the README.
  */
 import { cityDataUrl } from "../data";
 

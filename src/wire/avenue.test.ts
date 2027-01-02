@@ -85,21 +85,17 @@ describe("reformaFlight", () => {
     const { position, target } = cameraPose(1, path, origin);
     const dx = position[0] - target[0];
     const dy = position[1] - target[1];
-    // The look-at is on the building, a little off its tower…
     const aim: Vec2 = [target[0] + origin[0], target[1] + origin[1]];
     expect(onCastle(...aim)).toBe(true);
     expect(Math.hypot(aim[0] - CASTLE.x, aim[1] - CASTLE.y)).toBeLessThan(25);
-    // …from between its avenue end and its long front, so both are in view…
     const round = ((CASTLE.turn - Math.atan2(dy, dx)) * 180) / Math.PI;
     expect(round).toBeGreaterThan(35);
     expect(round).toBeLessThan(55);
-    // …off the terrace, and not far.
     expect(Math.hypot(dx, dy)).toBeGreaterThan(100);
     expect(Math.hypot(dx, dy)).toBeLessThan(200);
     expect(onCastle(position[0] + origin[0], position[1] + origin[1])).toBe(
       false,
     );
-    // Over the flag, looking down on the roof no steeper than one looks at a model on a table.
     const terrace = CASTLE.base - path.ground;
     expect(position[2]).toBeGreaterThan(terrace + CASTLE_TOP);
     expect(target[2]).toBeGreaterThan(terrace);

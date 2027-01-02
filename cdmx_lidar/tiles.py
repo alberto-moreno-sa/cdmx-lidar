@@ -1,27 +1,13 @@
-"""Pack the measured city into streaming tiles for the viewer in ``src/``.
+"""Tiles for the viewer in ``src/``, decoded by ``src/wire/tileLoader.ts``.
 
-The tiles land in ``data/city/`` by default (``build.py --out``), where the npm
-package ships them from; ``src/solid/tileLoader.ts`` decodes them in the browser.
-
-Each tile carries two things:
-
-* a ground + canopy height grid — the surface model with building roofs punched
-  out and replaced by terrain, so what remains is the ground and the tree
-  canopy (which is what makes a park read as a park rather than a hole);
-* the buildings whose centroid falls in the tile, as extrusion footprints with
-  the measured height.
-
-Wire format, little-endian::
+Each one has a ground + canopy height grid (the surface with the roofs replaced
+by terrain) and the buildings whose centroid falls inside. Little-endian::
 
     uint32          header length
     <headerLen>     UTF-8 JSON header
     <rest>          gzip stream:
                         grid  : gw*gw uint16, row-major, quantised over z range
                         rings : per building, uint16 pairs, tile-local
-
-Heights are quantised to 16 bits over each tile's own range, which is well
-under a centimetre for a 500 m tile, and footprint rings the same way over a
-1500 m span. The whole of Reforma–Chapultepec comes to under 4 MB.
 """
 from __future__ import annotations
 
@@ -29,22 +15,22 @@ import gzip
 import json
 import math
 import os
+import re
 import struct
 
 import numpy as np
 import shapely
 
-from .heights import Measurement, is_needle
+from .heights import Measurement, align, is_needle
 from .inegi import Raster
 
-#: Ring coordinates are packed over this span, offset to allow footprints that
-#: overhang the tile edge.
+# Footprints can overhang the tile.
 RING_SPAN = 1500.0
 RING_OFFSET = 250.0
 
 
 def punch_roofs(surface: Raster, terrain: Raster, geoms, keep: list[int]) -> Raster:
-    """Replace building roofs with terrain, leaving ground and canopy."""
+    terrain = align(terrain, surface)
     out = surface.z.copy()
     h, w = surface.shape
     for i in keep:
@@ -79,7 +65,7 @@ def build(
     max_height: float = 270.0,
     max_ring_points: int = 48,
 ) -> dict:
-    """Write every tile plus an ``index.json``, and return the index."""
+    """Write every tile and ``index.json``; return the index."""
     os.makedirs(out_dir, exist_ok=True)
 
     keep = [
@@ -145,9 +131,7 @@ def build(
 
             zlo, zhi = float(grid.min()), float(grid.max())
             q16 = np.round((grid - zlo) / max(zhi - zlo, 1e-3) * 65535).astype("<u2")
-            # mtime=0: gzip stamps the current time into its header by default,
-            # which would make every run produce different bytes for identical
-            # data and defeat caching and diffing downstream.
+            # mtime=0 keeps the output byte-reproducible.
             body = gzip.compress(
                 q16.tobytes() + b"".join(r.astype("<u2").tobytes() for r in rings),
                 9, mtime=0,
@@ -168,6 +152,11 @@ def build(
             size = os.path.getsize(path)
             total += size
             written.append({"tx": tx, "ty": ty, "n": len(records), "bytes": size})
+
+    current = {f"t_{t['tx']}_{t['ty']}.bin" for t in written}
+    for name in os.listdir(out_dir):
+        if re.fullmatch(r"t_\d+_\d+\.bin", name) and name not in current:
+            os.remove(os.path.join(out_dir, name))
 
     print(f"{len(written)} tiles, {total/1e6:.2f} MB, mean {total/max(len(written),1)/1024:.0f} KB")
     index = {
@@ -192,14 +181,8 @@ def flight_path(
     min_tall: float = 40.0,
     margin: float = 300.0,
 ) -> dict:
-    """A straight camera path along the axis of the tall buildings.
-
-    The corridor is not in the data as a line, so it is derived: the principal
-    axis of everything above ``min_tall`` metres is the skyline's spine, which
-    on Reforma is the avenue itself.
-    """
-    # Same needle rule as the tiles: a fragmentary footprint measuring 280 m
-    # would drag the fitted axis off the real corridor.
+    """A straight line along the principal axis of the buildings over ``min_tall``."""
+    # Needles would drag the axis off the avenue.
     pts = np.array([
         shapely.centroid(geoms[i]).coords[0]
         for i, m in enumerate(measured)

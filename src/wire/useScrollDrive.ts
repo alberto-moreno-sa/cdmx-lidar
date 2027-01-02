@@ -3,13 +3,7 @@ import { ciudadStore } from "./ciudadStore";
 import { HOLD_DRIFT, flightProgress, type Hold } from "./corridor";
 
 /**
- * The hold for a pinned section: a track taller than the viewport with a
- * 100vh sticky stage, so the camera holds while the section's top is above
- * the viewport and its bottom still below it. `top` and `height` are the
- * section's viewport rectangle and `scrollY` the current scroll, so the
- * range is in document coordinates. Null when the section is no taller than
- * the viewport — without JavaScript or under reduced motion it is short and
- * there is nothing to hold.
+ * Document coordinates. Null when the section is no taller than the viewport.
  */
 export const holdRange = (
   top: number,
@@ -33,15 +27,7 @@ const holdFor = (
   return holdRange(rect.top, rect.height, window.scrollY, viewportHeight);
 };
 
-/**
- * Publish document scroll progress to the store, at most once a frame.
- *
- * A passive listener plus requestAnimationFrame is the whole scroll library:
- * the browser batches wheel events, we coalesce them to one store write, and
- * the canvas picks the value up in its own loop. `holdId` names the pinned
- * section where the camera holds (a tall track with a sticky stage);
- * without it, or without the element, the flight is plain.
- */
+/** `holdId` is the pinned section where the camera holds. */
 export const useScrollDrive = ({ holdId }: { holdId?: string } = {}): void => {
   useEffect(() => {
     let raf = 0;

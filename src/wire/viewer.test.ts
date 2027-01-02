@@ -16,10 +16,8 @@ import {
   coveredWidth,
   holePolygon,
   orbitPose,
-  pinchZoom,
   pixelRatio,
   playheadLabel,
-  zoomLabel,
   stageView,
   windowView,
 } from "./viewer";
@@ -113,22 +111,11 @@ describe("advancePlayhead", () => {
   });
 });
 
-describe("pinchZoom", () => {
-  it("scales the zoom the pinch started at, within the limits", () => {
-    expect(pinchZoom(1, 100, 200)).toBe(2);
-    expect(pinchZoom(2, 100, 50)).toBe(1);
-    expect(pinchZoom(2, 100, 1000)).toBe(ORBIT.maxZoom);
-    expect(pinchZoom(1, 0, 200)).toBe(1);
-  });
-});
-
-describe("labels", () => {
-  it("count like the HUD", () => {
+describe("playheadLabel", () => {
+  it("counts like the HUD", () => {
     expect(playheadLabel(0, 50)).toBe("00 / 49");
     expect(playheadLabel(0.5, 50)).toBe("25 / 49");
     expect(playheadLabel(1, 50)).toBe("49 / 49");
-    expect(zoomLabel(1)).toBe("1.0×");
-    expect(zoomLabel(2.5)).toBe("2.5×");
   });
 });
 
@@ -278,7 +265,6 @@ describe("stageView", () => {
       expect(flying.zoom).toBe(1);
       expect(flying.axis).toBeGreaterThan(column + 100);
       expect(flying.axis).toBeLessThan(w - 100);
-      // The closing view, centred in what is clear, fits in it.
       const closing = stageView(w, h, column, 1, SPAN);
       const half = (SPAN * h * closing.zoom) / 2;
       expect(closing.axis - half).toBeGreaterThan(column - 1);
@@ -300,9 +286,7 @@ describe("stageView", () => {
 describe("the canvas", () => {
   it("covers only what the copy's column leaves, with a lap", () => {
     expect(coveredWidth(1440, 640.6)).toBe(638);
-    // Where the copy runs over the city there is no column to skip.
     expect(coveredWidth(390, 0)).toBe(0);
-    // A column as wide as the screen would leave no canvas at all.
     expect(coveredWidth(1000, 1000)).toBe(0);
   });
 

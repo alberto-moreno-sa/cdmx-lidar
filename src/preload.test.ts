@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { setCityDataBase } from "./data";
 import { cityPreloadScript, takeCityPreload } from "./preload";
 
-/** Runs the inline script as a page's <head> would. */
 const run = (script: string): void => {
   new Function(script)();
 };

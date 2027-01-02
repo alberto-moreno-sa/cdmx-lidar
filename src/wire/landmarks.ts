@@ -1,46 +1,32 @@
 /**
- * wire/landmarks.ts — The towers of Reforma the viewer names, and its two
- * monuments.
- *
- * The tiles carry Overture's building names, so a tower is found in the
- * data as it streams in: a building whose name matches and whose measured
- * height is in the range of the published one (the corridor has two "Torre
- * Reforma"; only one is 236 m). The published figures are the ones the
- * project validates against, and the label prints both, so the comparison
- * the copy promises is on screen. The monuments are not buildings and not
- * in the tiles; they are placed by hand (MONUMENTS).
+ * Towers are matched in the tiles by name and height: the corridor has two
+ * "Torre Reforma".
  */
 import { cameraPose, type FlightPath, type Vec2 } from "./corridor";
 
 export interface LandmarkDef {
   id: string;
-  /** name as Overture spells it in the tiles */
+  /** as spelled in the tiles */
   name: string;
-  /** short form for the timeline */
   short: string;
-  /** architectural height, metres, as published */
+  /** metres */
   published: number;
-  /** a monument on a roundabout, placed by hand, not a tower found in the tiles */
   kind?: "monument";
-  /** what its label says under the name, in place of the two heights */
   note?: string;
 }
 
-/** Found in the tiles: where it stands and what the LiDAR measured. */
 export interface Landmark extends LandmarkDef {
   measured: number;
   /** projected metres */
   x: number;
   y: number;
-  /** roof height in scene metres (above the flight's ground reference) */
+  /** roof, in scene metres */
   top: number;
 }
 
 /**
- * Published heights: Torre Reforma, Chapultepec Uno, Torre BBVA and Torre
- * Mayor as the city's own venue pages and the tallest-building lists give
- * them; Torre Punta Reforma, Torre Diana and Torre Libertad from the Mexico
- * City tallest-building lists; Torre HSBC from the CTBUH Skyscraper Center.
+ * Published heights: venue pages, Mexico City tallest-building lists and the
+ * CTBUH Skyscraper Center (Torre HSBC).
  */
 export const LANDMARKS: readonly LandmarkDef[] = [
   {
@@ -73,15 +59,7 @@ export const LANDMARKS: readonly LandmarkDef[] = [
   { id: "hsbc", name: "HSBC", short: "HSBC", published: 131 },
 ];
 
-/**
- * The monuments on the avenue's roundabouts, at the roundabouts' centres:
- * circles fitted through the carriageways in roads.bin (62 m and 49 m in
- * radius), where the LiDAR ground is the flight's reference to within a
- * metre, so their tops are their heights: the Ángel 45 m to the wreath, the
- * Diana's bow 7 m over the basin. They are drawn to scale in wire
- * (monuments.ts) and take labels, not marks on the scrubber: the towers'
- * marks already crowd it, and the page opens on the Ángel.
- */
+/** Not in the tiles: placed by hand at the centres of their roundabouts. */
 export const MONUMENTS: readonly Landmark[] = [
   {
     id: "angel",
@@ -109,10 +87,9 @@ export const MONUMENTS: readonly Landmark[] = [
   },
 ];
 
-/** A namesake has to be at least this share of the published height. */
+/** Minimum share of the published height. */
 const HEIGHT_FLOOR = 0.7;
 
-/** The landmark a tile building is, if it is one. */
 export const matchLandmark = (building: {
   t?: string | null;
   h: number;
@@ -124,7 +101,6 @@ export const matchLandmark = (building: {
       )
     : undefined;
 
-/** The flight station nearest a point, as an index. */
 export const nearestStation = (
   x: number,
   y: number,
@@ -144,12 +120,7 @@ export const nearestStation = (
   return best;
 };
 
-/**
- * The orbit yaw that puts `point` (projected metres) in front of the
- * camera at playhead `t`: the camera swings round its look-ahead target to
- * the side opposite the point, so a tower off the flight line is seen
- * across the target instead of out of the corner of the frame.
- */
+/** Yaw that brings `point` in front of the camera. */
 export const yawToward = (t: number, point: Vec2, path: FlightPath): number => {
   const origin = path.stations[0];
   const pose = cameraPose(t, path, origin);
@@ -161,7 +132,7 @@ export const yawToward = (t: number, point: Vec2, path: FlightPath): number => {
   return Math.atan2(Math.sin(yaw), Math.cos(yaw));
 };
 
-/** Centroid of a footprint ring, [x0,y0, x1,y1, …]. */
+/** [x0,y0, x1,y1, …] */
 export const ringCentroid = (ring: Float32Array): Vec2 => {
   const n = ring.length / 2;
   let x = 0;
@@ -173,25 +144,20 @@ export const ringCentroid = (ring: Float32Array): Vec2 => {
   return [x / n, y / n];
 };
 
-/** A measured height as the labels print it: to the decimetre, as the LiDAR gives it. */
 export const formatHeight = (m: number): string => `${m.toFixed(1)} m`;
 
-/** A storey, metres: enough to turn a measured height into a guess at its floors. */
+/** metres */
 const FLOOR_M = 3.2;
 
-/** About how many floors a building of that height has. */
 export const formatFloors = (m: number): string => {
   const floors = Math.max(1, Math.round(m / FLOOR_M));
   return `~${floors} ${floors === 1 ? "floor" : "floors"}`;
 };
 
-/** A published height: as published, which is usually a round figure. */
 export const formatPublished = (m: number): string =>
   Number.isInteger(m) ? `${m} m` : `${m.toFixed(1)} m`;
 
-/** The id of the fixed layer where the labels live (CiudadHero's stage). */
 export const LABELS_ID = "ciudad-labels";
-/** Each label carries its landmark's id here, for CityCanvas to place it. */
 export const LABEL_ATTR = "data-landmark";
-/** Marks what a page lays over the viewer (the HUD, its controls), so no label prints under it. */
+/** Labels are not placed under elements with this attribute. */
 export const KEEP_CLEAR_ATTR = "data-keep-clear";

@@ -1,11 +1,10 @@
-# Viewer: installs and the tsup build.
+# Viewer
 node_modules/
 dist/
 *.tgz
 
-# Pipeline: cached rasters and Parquet reads — hundreds of MB, re-fetchable.
+# Pipeline
 work/
-# Builds pointed elsewhere with --out (the old default was tiles/).
 tiles/
 __pycache__/
 *.py[cod]

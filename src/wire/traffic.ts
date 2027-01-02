@@ -1,21 +1,6 @@
 /**
- * wire/traffic.ts — Cars, Metrobús, cyclists and people on the streets.
- *
- * A simulation, not a measurement: agents are spread over the OpenStreetMap
- * graph (roads.ts) by length and class, each with a speed drawn for its
- * kind, and advance along their edge; at a junction they pick the next edge
- * by how little it turns (straight on about seven times in eight at a
- * crossroads), respecting one-way streets and bus lanes, and
- * reverse at a dead end. Positions come out of `writePositions` as what the
- * layer draws: a stroke per agent, tail → head — along the street for a
- * vehicle, standing up for a person — each offset to its lane or to the
- * sidewalk. The densities are a rush hour's: Reforma carries a car every
- * few metres of lane, as it does at six in the evening. Struct-of-arrays
- * and a seeded generator, so a frame costs a couple of milliseconds for
- * twenty-five thousand agents and a test can replay a run. `startTable`
- * keeps each kind's spawn weights with the network, built once; `setLive`
- * lets the stage move and draw a share of the crowd on a machine that
- * cannot keep up with all of it.
+ * Simulated, not measured: agents spread over the OpenStreetMap graph by length
+ * and class. Seeded, so a run can be replayed.
  */
 import {
   FLAG,
@@ -35,77 +20,75 @@ export const KIND_PERSON = 2;
 export const KIND_CYCLIST = 3;
 export type Kind = 0 | 1 | 2 | 3;
 
-/** Agents per kilometre of each class, for the counts in `plannedCounts`. */
+/** Agents per kilometre, by road class. */
 const DENSITY: Record<Kind, Partial<Record<number, number>>> = {
   [KIND_CAR]: { [ROAD_MAJOR]: 150, [ROAD_MINOR]: 28 },
   [KIND_BUS]: {},
   [KIND_PERSON]: { [ROAD_WALK]: 60, [ROAD_MINOR]: 16, [ROAD_MAJOR]: 12 },
   [KIND_CYCLIST]: { [ROAD_CYCLE]: 24, [ROAD_MINOR]: 0.6 },
 };
-/** Metrobús: one every this many metres of route. */
+/** metres */
 const BUS_SPACING = 200;
 export const MAX_AGENTS = 40000;
-/** A standing person's stroke, metres. */
+/** metres */
 export const PERSON_HEIGHT = 1.7;
 
-/** Spawn weight of an edge's class, per kind; zero means never. */
+/** Spawn weight by road class; 0 means never. */
 const PREFER: Record<Kind, number[]> = {
   [KIND_CAR]: [3, 1, 0, 0],
   [KIND_BUS]: [1, 1, 0, 0],
   [KIND_PERSON]: [0.5, 1, 2, 0.5],
   [KIND_CYCLIST]: [0, 0.3, 0, 3],
 };
-/** Speed range per kind, m/s; cars by class. */
+/** m/s */
 const SPEED: Record<Kind, [number, number]> = {
   [KIND_CAR]: [5, 9],
   [KIND_BUS]: [7, 11],
   [KIND_PERSON]: [1.0, 1.7],
   [KIND_CYCLIST]: [3.5, 6],
 };
-/** Avenues at the evening's pace: a lane that moves, not one that flows. */
+/** Rush hour. */
 const SPEED_MAJOR: [number, number] = [6, 12];
-/** Streak length per kind, metres; people are points. */
+/** metres */
 export const STREAK: Record<Kind, number> = {
   [KIND_CAR]: 12,
   [KIND_BUS]: 26,
   [KIND_PERSON]: 0,
   [KIND_CYCLIST]: 4,
 };
-/** Height above the ground vertex, so a streak is not hidden by the ground wire. */
+/** Clears the ground wire. */
 const LIFT: Record<Kind, number> = {
   [KIND_CAR]: 0.8,
   [KIND_BUS]: 1.6,
   [KIND_PERSON]: 1.0,
   [KIND_CYCLIST]: 0.9,
 };
-/** Carriageway width per class, metres, for lanes and sidewalks. */
+/** Metres, by road class. */
 const WIDTH = [10.5, 7, 0, 0];
 
 export interface Traffic {
   count: number;
-  /** agents [0, vehicles) are drawn as streaks; the rest as points */
+  /** [0, vehicles) are streaks; the rest, people */
   vehicles: number;
   people: number;
   kind: Uint8Array;
   edge: Int32Array;
-  /** +1 travels a→b, −1 b→a */
+  /** +1 a→b, −1 b→a */
   dir: Int8Array;
-  /** distance travelled along the edge, metres */
+  /** metres along the edge */
   s: Float32Array;
-  /** segment hint for sampleEdge */
+  /** hint for sampleEdge */
   seg: Int32Array;
   speed: Float32Array;
-  /** offset to the right of travel, metres */
+  /** metres to the right of travel */
   lane: Float32Array;
-  /** how many of the vehicles, from the front, move and are drawn (setLive) */
   liveVehicles: number;
-  /** how many of the people, from the first person, move and are drawn */
   livePeople: number;
 }
 
 export type Rng = () => number;
 
-/** mulberry32: small, seeded, good enough to place traffic. */
+/** mulberry32 */
 export const seededRng = (seed: number): Rng => {
   let a = seed >>> 0;
   return () => {
@@ -120,7 +103,6 @@ export const seededRng = (seed: number): Rng => {
 const between = (rng: Rng, [lo, hi]: [number, number]): number =>
   lo + (hi - lo) * rng();
 
-/** May this kind travel this edge in this direction? */
 export const allowed = (edge: RoadEdge, dir: number, kind: Kind): boolean => {
   const oneway = hasFlag(edge, FLAG.oneway);
   switch (kind) {
@@ -147,10 +129,6 @@ export const allowed = (edge: RoadEdge, dir: number, kind: Kind): boolean => {
   }
 };
 
-/**
- * How many of each kind the network carries, from its kilometres, times
- * `scale` (a phone draws a thinner rush hour than a desktop).
- */
 export const plannedCounts = (
   net: RoadNetwork,
   scale = 1,
@@ -226,7 +204,7 @@ const enter = (
   tr.speed[i] = speedFor(e, tr.kind[i] as Kind, rng);
 };
 
-/** The edges one kind may start on, with cumulative weights: a pick is a binary search. */
+/** Cumulative weights, for a binary search. */
 export interface StartTable {
   edges: Int32Array;
   cum: Float64Array;
@@ -235,10 +213,7 @@ export interface StartTable {
 const startTables = new WeakMap<RoadNetwork, Map<Kind, StartTable>>();
 
 /**
- * The start table of `kind` over `net`, weighted by length and class, built
- * on first use and kept with the network. The first version rebuilt the
- * weights for every agent: thirty thousand spawns over ten thousand edges
- * froze the page for two and a half seconds on arrival.
+ * Cached on the network: rebuilding it per agent froze the page for seconds.
  */
 export const startTable = (net: RoadNetwork, kind: Kind): StartTable => {
   let byKind = startTables.get(net);
@@ -268,7 +243,6 @@ export const startTable = (net: RoadNetwork, kind: Kind): StartTable => {
   return table;
 };
 
-/** An edge and direction this kind may start on, drawn from its start table. */
 const randomStart = (
   net: RoadNetwork,
   kind: Kind,
@@ -300,8 +274,7 @@ export const spawnTraffic = (
   const kinds: Kind[] = [];
   for (const kind of [KIND_CAR, KIND_BUS, KIND_CYCLIST] as const)
     for (let n = 0; n < counts[kind]; n++) kinds.push(kind);
-  // Shuffled, so any prefix of the vehicles (setLive) keeps the Metrobús
-  // and the cyclists in their share instead of losing them first.
+  // Shuffled, so any prefix keeps the mix of kinds.
   for (let i = kinds.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     const t = kinds[i];
@@ -336,7 +309,7 @@ export const spawnTraffic = (
     tr.seg[alive] = 0;
     alive++;
   }
-  // Kinds with no edge to run on leave gaps; close them.
+  // Close the gaps left by kinds with no edge to run on.
   if (alive < count) {
     const kept = Array.from({ length: alive }, (_, i) => i);
     const sub = <T extends { subarray(a: number, b: number): T }>(a: T) =>
@@ -361,12 +334,6 @@ export const spawnTraffic = (
   return tr;
 };
 
-/**
- * Keep this share of the vehicles and of the people moving and drawn; the
- * rest stand where they are, outside the draw range, and come back when
- * the share rises. The stage's governor calls this with what the frame
- * time allows.
- */
 export const setLive = (tr: Traffic, share: number): void => {
   const k = Math.min(1, Math.max(0, share));
   tr.liveVehicles = Math.round(tr.vehicles * k);
@@ -374,15 +341,11 @@ export const setLive = (tr: Traffic, share: number): void => {
 };
 
 const heading = new Float32Array(5);
-/** The turns open at one corner, reused: a rush hour takes thousands of them a second. */
+/** Reused: this runs thousands of times a second. */
 let weights = new Float32Array(16);
 let dirs = new Int8Array(16);
 
-/**
- * The edge to continue on from the end of `edge` travelling `dir`, weighted
- * towards going straight; null at a dead end. A U-turn onto the same edge
- * is never chosen while anything else leaves the node.
- */
+/** Null at a dead end. */
 export const nextEdge = (
   net: RoadNetwork,
   edge: number,
@@ -429,7 +392,6 @@ export const nextEdge = (
   return null;
 };
 
-/** Advance every agent by `dt` seconds. */
 const stepRange = (
   net: RoadNetwork,
   tr: Traffic,
@@ -462,7 +424,6 @@ const stepRange = (
   }
 };
 
-/** Advance the live agents by `dt` seconds; the rest keep their places. */
 export const stepTraffic = (
   net: RoadNetwork,
   tr: Traffic,
@@ -475,13 +436,7 @@ export const stepTraffic = (
 
 const sample = new Float32Array(5);
 
-/**
- * Write what the layer draws for the live agents: two xyz vertices per
- * agent, tail then head. Vehicle `i` lies along its street behind it at
- * `streaks[i * 6]`; person `j` (the j-th after the vehicles) stands
- * PERSON_HEIGHT tall on the sidewalk at `people[j * 6]`. The arrays are
- * the layer's own; the layer's draw range follows the live counts.
- */
+/** Two xyz vertices per live agent, tail then head. */
 export const writePositions = (
   net: RoadNetwork,
   tr: Traffic,

@@ -10,13 +10,13 @@ const wheel = (patch: Partial<WheelLike>): WheelLike => ({
 
 describe("isNotched", () => {
   it("tells a mouse's wheel from two fingers on a trackpad", () => {
-    // Chrome on Windows, a notch; Firefox, by lines; Chrome on a Mac, a slow notch.
+    // Chrome on Windows, Firefox, Chrome on a Mac.
     expect(isNotched(wheel({ deltaY: 100, wheelDeltaY: -120 }), 1)).toBe(true);
     expect(isNotched(wheel({ deltaY: 3, deltaMode: 1 }), 1)).toBe(true);
     expect(
       isNotched(wheel({ deltaY: 4.000244140625, wheelDeltaY: -12 }), 2),
     ).toBe(true);
-    // A trackpad: whole pixels, small at first, often a little sideways.
+    // Trackpad.
     expect(isNotched(wheel({ deltaY: 1, wheelDeltaY: -3 }), 2)).toBe(false);
     expect(isNotched(wheel({ deltaY: 40, wheelDeltaY: -120 }), 2)).toBe(false);
     expect(isNotched(wheel({ deltaX: -2, deltaY: 120 }), 2)).toBe(false);
@@ -34,7 +34,6 @@ describe("the zoom a wheel asks for", () => {
     expect(wheelFactor(wheel({ deltaY: -100 }))).toBeGreaterThan(1);
     expect(wheelFactor(wheel({ deltaY: 100 }))).toBeLessThan(1);
     expect(wheelFactor(wheel({ deltaY: -5000 }))).toBeLessThan(1.4);
-    // A slow notch on a Mac still does something to see.
     expect(wheelFactor(wheel({ deltaY: -4 }))).toBeGreaterThan(1.05);
   });
 

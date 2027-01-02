@@ -1,13 +1,3 @@
-/**
- * wire/viewer.ts — The maths of the viewer frame: orbit, playhead, window.
- *
- * Inside the frame the camera that flies the page can be taken by hand: the
- * flight's pose for a point on the line is orbited around its own target
- * (`orbitPose`), the playhead walks the line in real time (`advancePlayhead`)
- * and the stage veil opens over the frame (`holePolygon`). Pure functions, no
- * DOM or three.js, so the canvas, the frame and vitest agree on every
- * number.
- */
 import {
   CAMERA,
   stationIndex,
@@ -17,34 +7,25 @@ import {
 } from "./corridor";
 
 export interface ViewerState {
-  /** the frame is on screen and owns the camera */
   active: boolean;
-  /** 0–1 along the flight line */
+  /** 0–1 along the flight */
   t: number;
-  /** metres east and north the visitor has carried the camera off the line (roam.ts) */
+  /** metres east and north of the line */
   pan: Vec2;
-  /** radians around the target, positive counter-clockwise seen from above */
+  /** radians, counter-clockwise from above */
   yaw: number;
-  /** radians added to the rig's elevation above the target */
+  /** radians over the rig's own elevation */
   pitch: number;
-  /** magnification: 1 is the flight's distance, 2 half of it */
+  /** 1 is the flight's distance, 2 is half */
   zoom: number;
   playing: boolean;
-  /**
-   * the visitor has taken the playhead — seeking, playing, a nudge, an
-   * orbit — so the scroll no longer drives t
-   */
+  /** the visitor has taken the playhead from the scroll */
   touched: boolean;
 }
 
-/**
- * Radians the viewer tilts the flight's camera down by when it takes it: the
- * flight looks from above the roofline; the viewer drops a little under it,
- * so the towers rise past the camera, and comes closer (VIEWER_ZOOM).
- */
+/** radians */
 export const VIEWER_PITCH = -0.04;
 
-/** Magnification the viewer opens at: inside the city, under the towers. */
 export const VIEWER_ZOOM = 1.25;
 
 export const INITIAL_VIEWER: ViewerState = {
@@ -58,20 +39,18 @@ export const INITIAL_VIEWER: ViewerState = {
   touched: false,
 };
 
-/** Limits of the hand-held camera. */
 export const ORBIT = {
-  /** elevation over the target, radians: never under the roofline's edge */
+  /** radians */
   minElevation: 0.06,
-  /** nor straight down, where the wire reads as a map */
+  /** straight down, the wire reads as a map */
   maxElevation: 1.32,
   minZoom: 0.5,
   maxZoom: 3,
-  /** radians per CSS pixel dragged */
+  /** radians per CSS px */
   yawPerPx: 0.005,
   pitchPerPx: 0.004,
 } as const;
 
-/** Seconds the playhead takes for the whole flight: 50 stations, 1.8 km. */
 export const PLAY_SECONDS = 36;
 
 const clamp = (v: number, lo: number, hi: number): number =>
@@ -82,16 +61,12 @@ export const clamp01 = (v: number): number => clamp(v, 0, 1);
 export const clampZoom = (zoom: number): number =>
   clamp(zoom, ORBIT.minZoom, ORBIT.maxZoom);
 
-/** The rig's own elevation (corridor.ts), which `pitch` adds to. */
 const BASE_ELEVATION = Math.atan2(
   CAMERA.up - CAMERA.targetZ,
   Math.hypot(CAMERA.back + CAMERA.ahead, CAMERA.side),
 );
 
-/**
- * Keep `pitch` where `orbitPose` can honour it, so a drag past a limit does
- * not wind up slack that the next drag has to unwind first.
- */
+/** Stops at the limits, so a drag past them leaves no slack. */
 export const clampPitch = (pitch: number): number =>
   clamp(
     pitch,
@@ -99,11 +74,6 @@ export const clampPitch = (pitch: number): number =>
     ORBIT.maxElevation - BASE_ELEVATION,
   );
 
-/**
- * The flight's pose, turned by `yaw` around its target, tilted by `pitch`
- * and brought `zoom` times closer. The target never moves: going anywhere is
- * roam.ts's.
- */
 export const orbitPose = (
   pose: Pose,
   yaw: number,
@@ -136,7 +106,6 @@ export const orbitPose = (
   return { position, target: pose.target };
 };
 
-/** Where the playhead is `dt` seconds later; it stops at the end of the line. */
 export const advancePlayhead = (
   t: number,
   dt: number,
@@ -145,27 +114,11 @@ export const advancePlayhead = (
   return next >= 1 ? { t: 1, playing: false } : { t: next, playing: true };
 };
 
-/** Pinch: the distance between two fingers scales the zoom they started at. */
-export const pinchZoom = (
-  zoom: number,
-  startDistance: number,
-  distance: number,
-): number =>
-  startDistance > 0 ? clampZoom(zoom * (distance / startDistance)) : zoom;
-
-/** The flight station nearest `t`, as the HUD counts them: "23 / 49". */
+/** "23 / 49" */
 export const playheadLabel = (t: number, count: number): string =>
   `${String(stationIndex(t, count)).padStart(2, "0")} / ${count - 1}`;
 
-/** Zoom as the frame prints it: "1.0×", "2.5×". */
-export const zoomLabel = (zoom: number): string => `${zoom.toFixed(1)}×`;
-
-/**
- * A `clip-path` that paints the veil everywhere but inside the frame: the
- * viewport's outline, then the frame's, joined through the origin and filled
- * even-odd. Coordinates are viewport pixels, as `getBoundingClientRect` gives
- * them, which is what a fixed veil uses.
- */
+/** clip-path with the frame cut out, in viewport pixels. */
 export const holePolygon = (
   left: number,
   top: number,
@@ -180,27 +133,18 @@ export const holePolygon = (
   return `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${l} ${t}, ${l} ${b}, ${r} ${b}, ${r} ${t}, ${l} ${t})`;
 };
 
-/**
- * How a window that leaves the camera with the scroll wants the view in it.
- * The camera flies for the whole screen; a window shows a part of that, so it
- * says where on it the camera should look and how much should fit.
- */
+/** For a window that leaves the camera with the scroll. */
 export interface WindowView {
-  /** where the camera's axis falls across the window, 0 left to 1 right */
+  /** 0 left, 1 right */
   x: number;
-  /** and down it, 0 top to 1 bottom */
+  /** 0 top, 1 bottom */
   y: number;
-  /** scale of the view: below 1 more of the city fits */
+  /** below 1 more of the city fits */
   zoom: number;
-  /** how much has to fit across the window, in screen heights: smaller than `zoom` when it takes that */
+  /** screen heights that have to fit across */
   span?: number;
 }
 
-/**
- * The view offset, in pixels, and the zoom that put the camera's axis where
- * `view` wants it in the window. They come in with how much of the window is
- * on screen, so it scrolls into view without a jump.
- */
 export const windowView = (
   rect: { left: number; top: number; right: number; bottom: number },
   view: WindowView,
@@ -224,22 +168,17 @@ export const windowView = (
   };
 };
 
-/** On a wide screen without a column to clear, the flight looks at this share of the width. */
+/** Share of the width, without a column. */
 const WIDE_AXIS = 0.675;
-/** …and beside a column, at least this share of what the column leaves. */
+/** Share of what the column leaves. */
 const CLEAR_AXIS = 0.3;
-/** Pixels the veil takes to fade out past the column. */
+/** px */
 const VEIL_FADE = 160;
-/** The closing view never gets smaller than this. */
 const MIN_CLOSING_ZOOM = 0.28;
 
 /**
- * Where across the screen the camera's axis falls, in pixels, and at what
- * scale, on the page itself: the copy stands on the left, `column` pixels of
- * it counting its margin (0 where it runs over the city), so the flight
- * looks into what is left on the right. `closing` is how far into the finale
- * the camera is, and `span` how wide that view is in screen heights: it is
- * centred in the clear part of the screen, and made to fit it.
+ * `column`: px of copy at the left. `closing`: 0–1 into the finale. `span`:
+ * width of the closing view, in screen heights.
  */
 export const stageView = (
   w: number,
@@ -263,26 +202,20 @@ export const stageView = (
   };
 };
 
-/** Retina at 2 renders 4× the pixels; 1.5 keeps lines crisp for a third less. */
+/** At 2, a retina screen renders 4× the pixels. */
 const MAX_RATIO = 1.5;
-/**
- * …and never more pixels than a 1920 × 1080 screen takes at that: each one
- * costs some fifty bytes with its four samples, its depth and the copies the
- * browser hands on, and a 5K monitor has fifteen million of them.
- */
+/** ~50 bytes a pixel with multisampling, and a 5K monitor has 15 million. */
 const MAX_PIXELS = 1920 * 1080 * MAX_RATIO * MAX_RATIO;
 
-/** Device pixels a CSS pixel for a canvas `w` × `h` on a screen that has `device` of them. */
 export const pixelRatio = (w: number, h: number, device: number): number =>
   Math.max(
-    // Not below one: there the lines would come apart.
+    // Below one the lines break up.
     Math.min(1, device),
     Math.min(device, MAX_RATIO, Math.sqrt(MAX_PIXELS / Math.max(1, w * h))),
   );
 
-/** Pixels of the opaque part of the veil left over the canvas, so no seam shows. */
+/** px, hides the seam */
 const COVER_LAP = 2;
 
-/** How much of the screen's left the copy's column hides whole: whole pixels, and none where the copy runs over the city. */
 export const coveredWidth = (w: number, column: number): number =>
   column > COVER_LAP && column < w ? Math.floor(column) - COVER_LAP : 0;

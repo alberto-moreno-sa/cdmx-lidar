@@ -155,7 +155,6 @@ describe("spawnTraffic and stepTraffic", () => {
     writePositions(net, tr, streaks, points);
     const [tx, ty, , hx, hy] = streaks;
     expect(Math.hypot(hx - tx, hy - ty)).toBeCloseTo(12, 3);
-    // the car sits in a lane, not on the painted centreline
     const e = net.edges[tr.edge[0]];
     const onAvenue = e.cls === ROAD_MAJOR;
     if (onAvenue) expect(Math.abs(hy)).toBeGreaterThan(0.5);

@@ -105,7 +105,6 @@ describe("the Castillo's place in the tiles", () => {
     expect(hill).not.toBeNull();
     if (!hill) return;
     expect(hill.positions.length).toBe(hill.segments * 6);
-    // A segment may cross the edge of the reach, by one step of the mesh.
     const step = 3 * tile.grid * Math.SQRT2;
     for (let i = 0; i < hill.positions.length; i += 3) {
       const x = tile.x0 + hill.positions[i];

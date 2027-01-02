@@ -1,9 +1,6 @@
 #!/usr/bin/env node
-// Checks the built package keeps two promises a consumer relies on:
-//   1. the root entry's import graph does not reach `three`, so a page can
-//      render the HUD and the store without the renderer;
-//   2. `ciudadStore` is defined in exactly one file, so the HUD, the frame and
-//      the lazily loaded canvas all read and write the same store.
+// The root entry must not import `three`, and `ciudadStore` must live in a
+// single file.
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 

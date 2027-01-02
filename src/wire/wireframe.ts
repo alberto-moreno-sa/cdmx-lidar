@@ -1,20 +1,9 @@
-/**
- * wire/wireframe.ts — Buildings and ground as line segments.
- *
- * The city as its edges, not its surfaces: each footprint ring becomes its
- * base ring, its roof ring and one vertical per vertex, which is three
- * segments a vertex and nothing else. A whole tile is one `LineSegments` draw
- * call, and the entire corridor stays well under a million vertices.
- *
- * Pure functions over typed arrays — no three.js import — so they run under
- * Node for tests and could move to a worker without change.
- */
 import type { Building, ParsedTile } from "./tileLoader";
 
 export interface WireBuffers {
-  /** [x,y,z] per vertex, two vertices per segment */
+  /** xyz per vertex, two vertices per segment */
   positions: Float32Array;
-  /** [r,g,b] per vertex, unit floats */
+  /** rgb per vertex, 0–1 */
   colors: Float32Array;
   segments: number;
 }
@@ -26,11 +15,8 @@ export const hexToRgb = (hex: string): Rgb => {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 };
 
-/** Site accent; the roof of the tallest tower reaches it fully. */
 export const WIRE_ACCENT: Rgb = hexToRgb("#66d9ed");
-/** Where a one-storey roof sits: accent sunk most of the way into the page. */
 export const WIRE_DIM: Rgb = hexToRgb("#1f5d6b");
-/** Base rings and ground: barely there, so the skyline reads above them. */
 export const WIRE_GROUND: Rgb = hexToRgb("#0d2a31");
 
 const lerp = (a: Rgb, b: Rgb, t: number): Rgb => [
@@ -78,12 +64,7 @@ class WireWriter {
 }
 
 /**
- * Edges of every building in the tile, in tile-local metres with Z up.
- *
- * Colour follows measured height — the value this project recovers — on a
- * 0.45 exponent, since the distribution is skewed: median 12 m against a
- * 240 m maximum. A building `skip` picks is left out: one drawn elsewhere
- * in more than its box (castle.ts).
+ * Colour follows the measured height. Buildings matched by `skip` are left out.
  */
 export function buildingEdges(
   tile: ParsedTile,
@@ -102,8 +83,7 @@ export function buildingEdges(
     const t = Math.pow(Math.min(1, b.h / maxHeight), 0.45);
     const edge = lerp(WIRE_DIM, WIRE_ACCENT, 0.3 + 0.7 * t);
     const n = b.n;
-    // Base ring first, then verticals, then the roof ring, so a consumer can
-    // address each class of edge by offset.
+    // Base ring, verticals, roof ring: consumers rely on this order.
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
       w.segment(
@@ -138,15 +118,9 @@ export function buildingEdges(
   return { positions: w.positions, colors: w.colors, segments };
 }
 
-/** Points along a ground segment at which it is asked whether it crosses something drawn. */
 const CROSSINGS = [0, 0.25, 0.5, 0.75, 1];
 
-/**
- * The LiDAR ground as a sparse wire grid: every `stride`-th post, rows and
- * columns. At stride 12 a tile is 14×14 posts and ~360 segments. A segment
- * that crosses what `inside` marks, in projected metres, is left out: at 36 m
- * a step it would cut straight through a building drawn in detail there.
- */
+/** Every `stride`-th LiDAR post. Segments that cross `inside` are left out. */
 export function terrainWire(
   tile: ParsedTile,
   groundRef: number,
@@ -182,18 +156,12 @@ export function terrainWire(
   return { positions: w.positions, colors: w.colors, segments: drawn.length };
 }
 
-/** The hill's mesh: every so many LiDAR posts, metres of reach, and its brightest line. */
 const HILL_STRIDE = 3;
 export const HILL_REACH = 250;
 const HILL_TINT = lerp(WIRE_GROUND, WIRE_DIM, 0.65);
 const PAGE: Rgb = hexToRgb("#05070a");
 
-/**
- * The same ground four times finer round one place, fading into the page
- * with distance: the wooded hill the Castillo stands on, as the LiDAR saw
- * its trees. `inside` marks what is already drawn there and is left out.
- * Null when the tile is out of reach.
- */
+/** Null when the tile is out of reach. */
 export function hillWire(
   tile: ParsedTile,
   groundRef: number,
@@ -201,7 +169,6 @@ export function hillWire(
   inside: (x: number, y: number) => boolean,
 ): WireBuffers | null {
   const { gw, grid, heights } = tile;
-  // Most tiles are nowhere near: tell from the rectangle, before any post.
   const side = (gw - 1) * grid;
   const dx = Math.max(tile.x0 - centre[0], 0, centre[0] - tile.x0 - side);
   const dy = Math.max(centre[1] - tile.y1, 0, tile.y1 - side - centre[1]);

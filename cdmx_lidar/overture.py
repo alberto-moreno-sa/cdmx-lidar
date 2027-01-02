@@ -1,20 +1,14 @@
-"""Overture Maps building footprints, pulled straight from the public S3 release.
+"""Overture building footprints, read from the public S3 release.
 
-The buildings theme is ~512 Parquet parts of half a gigabyte each, spatially
-sorted. Downloading any of them to cover a few square kilometres would be
-absurd, so this reads only the Parquet footers: every row group carries bbox
-statistics, and scanning those costs a few hundred range requests and narrows
-65 000 row groups down to the two or three that intersect the area.
+The theme is ~512 Parquet parts of half a gigabyte each, so only the footers are
+read: their bbox statistics narrow 65 000 row groups down to two or three.
 
-Footprints only. Overture's own ``height`` is present for a small minority of
-buildings in Mexico City — the heights this project uses are measured from
-LiDAR instead, see :mod:`cdmx_lidar.heights`.
-
-Data licence: ODbL. Attribution: © OpenStreetMap contributors, © Overture Maps
-Foundation. See https://docs.overturemaps.org/attribution/
+ODbL. © OpenStreetMap contributors, © Overture Maps Foundation:
+https://docs.overturemaps.org/attribution/
 """
 from __future__ import annotations
 
+import sys
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -37,7 +31,7 @@ def _fs() -> fs.S3FileSystem:
 
 
 def latest_release() -> str:
-    """Newest release prefix in the bucket, e.g. ``release/2026-07-22.0``."""
+    """e.g. ``release/2026-07-22.0``"""
     sel = fs.FileSelector(f"{BUCKET}/release", recursive=False)
     names = [f.path.rsplit("/", 1)[-1] for f in _fs().get_file_info(sel) if f.type == fs.FileType.Directory]
     if not names:
@@ -62,8 +56,9 @@ def _scan_part(args: tuple[str, tuple[float, float, float, float]]) -> list[tupl
                 continue
             hits.append((path, g))
         return hits
-    except Exception:
-        # A single unreadable part must not sink the scan.
+    except Exception as exc:
+        # One unreadable part must not stop the scan.
+        print(f"  skipped {path}: {exc}", file=sys.stderr)
         return []
 
 
@@ -73,7 +68,6 @@ def find_row_groups(
     workers: int = 16,
     progress: bool = True,
 ) -> list[tuple[str, int]]:
-    """Row groups whose bbox statistics intersect the area of interest."""
     release = release or latest_release()
     sel = fs.FileSelector(f"{BUCKET}/{release}/{THEME}", recursive=False)
     parts = sorted(f.path for f in _fs().get_file_info(sel) if f.path.endswith(".parquet"))
@@ -96,10 +90,7 @@ def load_buildings(
     crs_out: str = "EPSG:6369",
     release: str | None = None,
 ) -> tuple[np.ndarray, dict]:
-    """Footprints inside the area, reprojected to ``crs_out``.
-
-    Returns the geometries and a dict of parallel attribute lists.
-    """
+    """Footprints in ``crs_out`` and a dict of parallel attribute lists."""
     hits = find_row_groups(bbox_wgs84, release)
     by_part: dict[str, list[int]] = {}
     for path, g in hits:

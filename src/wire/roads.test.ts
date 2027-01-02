@@ -13,7 +13,6 @@ import {
   type RoadsHeader,
 } from "./roads";
 
-/** The baker's payload, for a header and edges given in world metres. */
 const encode = (
   header: RoadsHeader,
   edges: Array<{
@@ -68,7 +67,6 @@ const header: RoadsHeader = {
 
 describe("decodeRoads", () => {
   const payload = encode(header, [
-    // a straight 300 m avenue east of the origin, one-way, on a bridge
     {
       a: 0,
       b: 1,
@@ -80,7 +78,6 @@ describe("decodeRoads", () => {
         [1300, 2000, 2214],
       ],
     },
-    // a footpath turning north from its end
     {
       a: 1,
       b: 2,
@@ -136,7 +133,6 @@ describe("sampleEdge", () => {
     b: 1,
     cls: ROAD_MAJOR,
     flags: 0,
-    // east 100 m, then north 100 m, climbing 2 m on the second leg
     pts: new Float32Array([0, 0, 0, 100, 0, 0, 100, 100, 2]),
   };
   const net = buildNetwork(2, [bent]);
@@ -192,7 +188,6 @@ describe("fetchRoads", () => {
   const meta: RoadsHeader = { ...header, points: 4 };
   const payload = encode(meta, edges);
 
-  /** The file as the baker writes it: header length, header, gzip payload. */
   const file = (): Uint8Array<ArrayBuffer> => {
     const head = new TextEncoder().encode(JSON.stringify(meta));
     const body = gzipSync(payload);

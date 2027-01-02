@@ -1,25 +1,12 @@
 /**
- * wire/sampleTile.ts — A deterministic stand-in for one real city tile.
- *
- * The real data is built by the pipeline in `cdmx_lidar/`: 12,414 Overture
- * footprints along Paseo de la Reforma, each with a height measured off
- * INEGI's 1.5 m LiDAR surface, packed as 77 tiles of ~50 KB (3.9 MB in all)
- * under `data/city/` and decoded by `wire/tileLoader.ts`. This module exists
- * for when that data is not reachable — the index fetch fails, a test runs
- * under Node, a Storybook has no network — and produces something with the same
- * shape (`ParsedTile`) so every consumer downstream is indifferent to which one
- * it got.
- *
- * Everything derives from a seeded PRNG, so the same seed always yields the
- * same skyline and a visual regression can diff against it.
+ * Deterministic stand-in for a real tile: for tests, and for when the data
+ * can't be fetched.
  */
 import type { Building, ParsedTile } from "./tileLoader";
 
 export const SAMPLE_SEED = 0x1d4c;
-/** Roughly what a dense Reforma tile holds. */
 export const SAMPLE_TARGET = 300;
 
-/** Mulberry32 — 32-bit state, good enough distribution, four lines long. */
 export function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -31,7 +18,7 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
-/** Box–Muller, one sample. */
+/** Box–Muller. */
 const gaussian = (rnd: () => number): number => {
   const u = Math.max(rnd(), 1e-12);
   const v = rnd();
@@ -41,13 +28,13 @@ const gaussian = (rnd: () => number): number => {
 const TILE_M = 500;
 const GRID_M = 3;
 const GRID_W = 167;
-/** Reforma runs ~100° from north through this stretch; matches index.json. */
+/** From north. */
 const HEADING_DEG = 100;
 const GROUND = 2233.9;
 const AVENUE_HALF_WIDTH = 30;
 const MAX_HEIGHT = 240;
 
-/** Shoelace area of a closed ring stored as [x0,y0, x1,y1, …]. */
+/** Ring stored as [x0,y0, x1,y1, …]. */
 const ringArea = (ring: number[]): number => {
   let s = 0;
   const n = ring.length / 2;
@@ -59,20 +46,16 @@ const ringArea = (ring: number[]): number => {
 };
 
 interface Lot {
-  /** along-avenue centre, metres from the tile centre */
+  /** metres from the tile centre, along the avenue */
   t: number;
-  /** perpendicular offset from the avenue axis; sign is the side */
+  /** metres from the axis; the sign is the side */
   d: number;
   width: number;
   depth: number;
-  /** 0 for the frontage row, growing away from the avenue */
+  /** 0 is the frontage */
   row: number;
 }
 
-/**
- * Lots on both sides of the avenue: a frontage row, then three more rows
- * behind it, then four rows of smaller neighbourhood blocks further out.
- */
 function layoutLots(rnd: () => number): Lot[] {
   const lots: Lot[] = [];
   const rows = [
@@ -89,7 +72,7 @@ function layoutLots(rnd: () => number): Lot[] {
         let t = -TILE_M / 2 - 10;
         while (t < TILE_M / 2 + 10) {
           const width = 12 + rnd() * 16;
-          // Cross streets: a gap every so often instead of a lot.
+          // Cross street.
           if (rnd() < 0.12) {
             t += 10 + rnd() * 6;
             continue;
@@ -105,7 +88,7 @@ function layoutLots(rnd: () => number): Lot[] {
   return lots;
 }
 
-/** Heights are log-normal around 12 m; the frontage grows towers. */
+/** Log-normal around 12 m, with towers on the frontage. */
 function pickHeight(rnd: () => number, row: number): number {
   if (row <= 1 && rnd() < 0.14) {
     return Math.round(60 + Math.pow(rnd(), 1.6) * (MAX_HEIGHT - 60));
@@ -120,7 +103,7 @@ export function generateSampleTile(
 ): ParsedTile {
   const rnd = mulberry32(seed);
   const h = (HEADING_DEG * Math.PI) / 180;
-  // Along-avenue (u) and across (v) unit vectors in (east, north).
+  // (east, north)
   const ux = Math.sin(h);
   const uy = Math.cos(h);
   const vx = -uy;
@@ -130,8 +113,7 @@ export function generateSampleTile(
 
   const lots = layoutLots(rnd);
 
-  // Fisher–Yates with the same PRNG, so trimming to the target drops lots
-  // evenly along the avenue rather than lopping off one end.
+  // Shuffled, so trimming doesn't cut one end off.
   for (let i = lots.length - 1; i > 0; i--) {
     const j = Math.floor(rnd() * (i + 1));
     [lots[i], lots[j]] = [lots[j], lots[i]];
@@ -150,7 +132,7 @@ export function generateSampleTile(
         Math.min(0, Math.max(-TILE_M, y)),
       ];
     };
-    // Counter-clockwise rectangle; one in five gets an L-shaped notch.
+    // One in five gets an L-shaped notch.
     const pts: Array<[number, number]> = [
       corner(-hw, -hd),
       corner(hw, -hd),
@@ -183,7 +165,6 @@ export function generateSampleTile(
     });
   }
 
-  // A gently undulating ground, ±1.5 m, so the terrain wire reads as a surface.
   const cells = GRID_W * GRID_W;
   const heights = new Float32Array(cells);
   let zMin = Infinity;
@@ -204,8 +185,7 @@ export function generateSampleTile(
   return {
     tx: 0,
     ty: 0,
-    // Same projected origin as index.json, so a sample tile can sit in the
-    // real tile grid if both ever draw together.
+    // Same origin as index.json.
     x0: 478500,
     y1: 2150000,
     tile: TILE_M,

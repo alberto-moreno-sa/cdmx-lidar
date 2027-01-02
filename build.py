@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Run the whole pipeline for an area of interest.
+"""Build the tiles for an area of interest.
 
-    python build.py                                   # Reforma–Chapultepec, into data/city/
+    python build.py
     python build.py --bbox -99.200 19.415 -99.155 19.440 --out somewhere-else
 
-By default the tiles land in data/city/, where the viewer package ships them
-from. Downloads are cached under --work, so re-running only redoes the cheap steps.
+Downloads are cached under --work.
 """
 from __future__ import annotations
 
@@ -17,7 +16,7 @@ import numpy as np
 
 from cdmx_lidar import heights, inegi, overture, tiles
 
-# Paseo de la Reforma, from the Ángel de la Independencia to Chapultepec.
+# West, south, east, north: from the Ángel de la Independencia to Chapultepec.
 DEFAULT_BBOX = (-99.200, 19.415, -99.155, 19.440)
 
 

@@ -39,7 +39,6 @@ const at = (patch: Partial<ViewerState> = {}): ViewerState => ({
 
 const poseOf = (v: ViewerState): Pose => viewerPose(v, path, origin);
 
-/** The horizontal way the camera looks, and the way to its right. */
 const axes = (p: Pose): { ahead: Vec2; right: Vec2 } => {
   const x = p.target[0] - p.position[0];
   const y = p.target[1] - p.position[1];
@@ -47,7 +46,7 @@ const axes = (p: Pose): { ahead: Vec2; right: Vec2 } => {
   return { ahead: [x / len, y / len], right: [y / len, -x / len] };
 };
 
-/** Where a point of the scene falls, from the frame's centre in half screen heights, y up. */
+/** Half screen heights from the centre, y up. */
 const project = (p: Pose, [x, y, z]: number[]): { x: number; y: number } => {
   const f = [0, 1, 2].map((i) => p.target[i] - p.position[i]);
   const len = Math.hypot(...f);
@@ -155,7 +154,6 @@ describe("dragCity", () => {
     const right = poseOf({ ...v, ...dragCity(v, path, 60, 0, 900) });
     expect(project(right, mark).x * 450).toBeCloseTo(60, 0);
     const down = poseOf({ ...v, ...dragCity(v, path, 0, 40, 900) });
-    // Pulled towards the visitor: the camera goes ahead.
     expect(project(down, mark).y).toBeLessThan(0);
     const { ahead } = axes(from);
     expect(
@@ -182,7 +180,6 @@ describe("dragCity", () => {
 
 describe("zoomAt", () => {
   const ground = (p: Pose, x: number, y: number): number[] | null => {
-    // March the ray by the projection's own inverse: solve for the point at the target's height.
     const T = Math.tan((FOV * Math.PI) / 360);
     const f = [0, 1, 2].map((i) => p.target[i] - p.position[i]);
     const len = Math.hypot(...f);

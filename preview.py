@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
-"""Render a PNG straight from the built tiles — a check that does not need a browser.
+"""Draw the built tiles to a PNG, to check them without a browser.
 
     python preview.py --tiles data/city --out preview.png
-
-Reads the tiles back through the documented wire format and draws the extruded
-buildings with a painter's algorithm, so it exercises the decode path as well as
-the geometry. If this looks right, the viewer in ``src/`` fed the same tiles will too.
 """
 from __future__ import annotations
 

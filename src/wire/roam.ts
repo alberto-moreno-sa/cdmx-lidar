@@ -1,14 +1,3 @@
-/**
- * wire/roam.ts — Moving through the city by hand.
- *
- * The viewer's camera is the flight's, orbited (viewer.ts) and then carried
- * `pan` metres off the line: two fingers or a key move it over the streets,
- * the way it is looking, a pinch closes in on what is under the cursor, and a
- * drag turns it. As it moves along the avenue it takes the playhead with it,
- * so the scrubber and the HUD always say where it is. Pure functions, no DOM
- * or three.js: the gestures (useViewerGestures), the controls and the canvas
- * agree on every number.
- */
 import {
   cameraPose,
   lineUntil,
@@ -26,25 +15,22 @@ import {
   type ViewerState,
 } from "./viewer";
 
-/** On the line. */
 export const NO_PAN: Vec2 = [0, 0];
 
-/** The camera's vertical field of view, degrees: over the whole screen's height. */
+/** Vertical, in degrees. */
 export const FOV = 48;
 const HALF_VIEW = Math.tan((FOV * Math.PI) / 360);
 
-/** How far outside its line a flight that does not say how much city there is may be left, metres. */
+/** metres */
 const LOOSE_MARGIN = 800;
 /**
- * The ground is seen edge on: a finger's width up the screen is many times
- * one across it. Pulling the city moves it at most this many times faster
- * than sliding it, or a low camera would bolt.
+ * Caps how fast the city moves when pulled: a low camera sees the ground edge
+ * on.
  */
 const MAX_FORESHORTENING = 3;
-/** How far a zoom may aim, in camera distances: towards the horizon, not all the way to it. */
+/** Camera distances. */
 const AIM_REACH = 2.2;
 
-/** The pose the viewer gives the camera: the flight's at `t`, orbited, `pan` metres off the line. */
 export const viewerPose = (
   v: ViewerState,
   path: FlightPath,
@@ -63,26 +49,23 @@ export const viewerPose = (
   };
 };
 
-/** Where the camera is over the city, projected metres: the station's place, or where the visitor has taken it. */
+/** Projected metres. */
 export const viewerPlace = (v: ViewerState, path: FlightPath): Vec2 => {
   const [x, y] = stationAt(v.t, path.stations);
   return [x + v.pan[0], y + v.pan[1]];
 };
 
-/** The way the camera looks, radians clockwise from north, as a compass gives it. */
+/** Radians clockwise from north. */
 export const viewerBearing = (v: ViewerState, path: FlightPath): number => {
   const [x, y] = sightOf(v, path).ahead;
   return Math.atan2(x, y);
 };
 
 interface Sight {
-  /** the horizontal way the camera looks */
   ahead: Vec2;
-  /** and the way to its right */
   right: Vec2;
-  /** metres from the camera to what it looks at */
+  /** metres */
   distance: number;
-  /** sine and cosine of how far it looks down */
   sin: number;
   cos: number;
   position: Pose["position"];
@@ -110,7 +93,7 @@ const sightOf = (v: ViewerState, path: FlightPath): Sight => {
 const clamp = (v: number, lo: number, hi: number): number =>
   Math.min(hi, Math.max(lo, v));
 
-/** The box the camera's target has to stay in, projected metres. */
+/** Projected metres. */
 const boundsOf = (path: FlightPath): { min: Vec2; max: Vec2 } => {
   if (path.bounds) return path.bounds;
   const xs = path.stations.map((s) => s[0]);
@@ -122,11 +105,8 @@ const boundsOf = (path: FlightPath): { min: Vec2; max: Vec2 } => {
 };
 
 /**
- * `v` with the camera's target at most at the city's edge, and the playhead
- * at the foot of where it stands on the line. Up to `lineUntil` the flight
- * only slides along the avenue, so what the playhead takes on the pan gives
- * back and the view does not change by a hair; past it the camera swings
- * round the finale, and the playhead is left where it is.
+ * Clamps the target to the city and moves the playhead along with it, except
+ * past `lineUntil`.
  */
 const settle = (
   v: ViewerState,
@@ -153,7 +133,6 @@ const settle = (
   return { t, pan: [x + fx - gx, y + fy - gy] };
 };
 
-/** `right` and `ahead` metres over the city, the way the camera looks. */
 export const travel = (
   v: ViewerState,
   path: FlightPath,
@@ -171,13 +150,10 @@ export const travel = (
   );
 };
 
-/** Every move by hand stops the flight and takes the camera from the scroll. */
+/** Any manual move stops the flight. */
 const TAKEN = { playing: false, touched: true } as const;
 
-/**
- * The city pulled `dx`, `dy` pixels on a screen `h` high, as a sheet under the
- * fingers: down brings it closer, so the camera goes ahead.
- */
+/** Pixels on a screen `h` high; down brings the city closer. */
 export const dragCity = (
   v: ViewerState,
   path: FlightPath,
@@ -198,7 +174,6 @@ export const dragCity = (
   };
 };
 
-/** The camera turned and tilted by a drag of `dx`, `dy` pixels; a flight goes on under it. */
 export const turnCity = (
   v: ViewerState,
   dx: number,
@@ -209,18 +184,13 @@ export const turnCity = (
   touched: true,
 });
 
-/** A point of the frame, from its centre in half screen heights, y up. */
+/** Half screen heights from the frame's centre, y up. */
 export interface Aim {
   x: number;
   y: number;
 }
 
-/**
- * The camera at `zoom`, closing in on the ground under `aim` and not on the
- * centre of the frame: what is under the cursor stays under it, which is how
- * a pinch takes the visitor somewhere. Over the horizon it aims as far as
- * AIM_REACH lets it.
- */
+/** Zooms towards the point under `aim`. */
 export const zoomAt = (
   v: ViewerState,
   path: FlightPath,
@@ -233,7 +203,6 @@ export const zoomAt = (
   const s = sightOf(v, path);
   const x = aim.x * HALF_VIEW;
   const y = aim.y * HALF_VIEW;
-  // The ray through the point: how far it goes ahead, aside and down a unit.
   const ahead = s.cos + s.sin * y;
   const down = s.sin - s.cos * y;
   const flat = Math.hypot(ahead, x) || 1;
@@ -254,14 +223,12 @@ export const zoomAt = (
   };
 };
 
-/** Back on the avenue, at `t`: what the scrubber and its marks do. */
 export const returnTo = (t: number): Partial<ViewerState> => ({
   ...TAKEN,
   t: clamp01(t),
   pan: NO_PAN,
 });
 
-/** One press of a movement control. */
 export type Nudge =
   | "back"
   | "forward"
@@ -274,30 +241,21 @@ export type Nudge =
   | "in"
   | "out";
 
-/** Radians a turn moves the camera round its target: 12°, thirty presses a circle. */
+/** 12° */
 export const TURN_STEP = Math.PI / 15;
-/** Radians a tilt raises or lowers the camera: 4.5°. */
+/** 4.5° */
 export const TILT_STEP = Math.PI / 40;
-/** Factor a zoom step closes in by. */
 export const ZOOM_STEP = 1.25;
 
-/** A yaw kept in (-π, π], so a full circle of turns comes home. */
+/** (-π, π] */
 export const wrapYaw = (yaw: number): number =>
   Math.atan2(Math.sin(yaw), Math.cos(yaw));
 
-/** Metres between two stations: what one press moves the camera. */
 const stepOf = (path: FlightPath): number => {
   const [a, b] = path.stations;
   return b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0;
 };
 
-/**
- * The change one press of a movement control makes, for the store: the
- * controls and the keys both press these. Moving goes a station's length the
- * way the camera looks; turning left takes the camera anticlockwise round its
- * target, so the view pans left; every press takes the camera from the scroll
- * and stops the flight.
- */
 export const nudge = (
   v: ViewerState,
   what: Nudge,
@@ -332,11 +290,6 @@ export const nudge = (
   }
 };
 
-/**
- * The nudge a key makes, or null for any other key: the arrows turn and move,
- * Shift with up or down tilts, W A S D move and slide, Q and E turn, plus and
- * minus zoom.
- */
 export const keyNudge = (key: string, shift: boolean): Nudge | null => {
   switch (key.length === 1 ? key.toLowerCase() : key) {
     case "ArrowLeft":
@@ -368,7 +321,7 @@ export const keyNudge = (key: string, shift: boolean): Nudge | null => {
   }
 };
 
-/** Which way the controls being held push the camera, each from −1 to 1. */
+/** −1 to 1 each. */
 export interface Drive {
   ahead: number;
   right: number;
@@ -392,7 +345,6 @@ const PUSH: Record<Nudge, Partial<Drive>> = {
   out: { zoom: -1 },
 };
 
-/** The controls held at once, added up. */
 export const driveOf = (held: readonly Nudge[]): Drive =>
   held.reduce<Drive>(
     (d, what) => ({
@@ -405,18 +357,16 @@ export const driveOf = (held: readonly Nudge[]): Drive =>
     STILL,
   );
 
-/** What a held control does in a second. */
 const PER_SECOND = {
-  /** camera distances travelled: quick from above, slow between the towers */
+  /** camera distances */
   move: 0.55,
   /** radians */
   turn: 0.9,
   tilt: 0.45,
-  /** how much closer, as a power of e */
+  /** power of e */
   zoom: 0.8,
 } as const;
 
-/** Where the controls being held have the camera `dt` seconds later. */
 export const advanceDrive = (
   v: ViewerState,
   path: FlightPath,

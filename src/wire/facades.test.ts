@@ -31,7 +31,6 @@ describe("onAvenue", () => {
   it("has both towers at the park's gate, and not a street further off", () => {
     expect(onAvenue(...TORRE_MAYOR)).toBe(true);
     expect(onAvenue(...TORRE_BBVA)).toBe(true);
-    // Square to the axis, past the depth of a block.
     const off = AVENUE_SIDE + 60;
     expect(
       onAvenue(TORRE_MAYOR[0] - 0.4416 * off, TORRE_MAYOR[1] + 0.897 * off),

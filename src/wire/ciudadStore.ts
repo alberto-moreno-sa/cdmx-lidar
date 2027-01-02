@@ -1,17 +1,6 @@
 /**
- * wire/ciudadStore.ts — Scroll progress, the viewer and load state, outside
- * React.
- *
- * The scroll listener writes progress here on every frame and the canvas
- * reads it inside its own render loop; neither goes through React. The HUD
- * subscribes to the coarse slices that actually change what it shows — the
- * nearest station index and the tile count — so it re-renders a few dozen
- * times over a whole scroll instead of sixty times a second. Station 04's
- * frame writes the viewer here (its playhead, orbit and zoom); while it is
- * active the camera follows the viewer's `t` instead of the scroll. The
- * canvas writes back what it finds in the tiles (the landmarks), what is
- * under the cursor (the hover), which the frame's labels show, and how much
- * traffic it put on the streets, which the HUD counts.
+ * Outside React: progress is written and read every frame. The HUD only
+ * subscribes to the slices that change what it shows.
  */
 import { useSyncExternalStore } from "react";
 import { stationIndex, type FlightPath } from "./corridor";
@@ -28,24 +17,18 @@ export type TileSource = "none" | "lidar" | "sample";
 
 export interface LoadState {
   source: TileSource;
-  /** tiles on screen so far */
   tiles: number;
-  /** tiles the source holds */
   total: number;
-  /** bytes of tile data drawn so far */
   bytes: number;
-  /** the canvas has painted at least one tile */
   ready: boolean;
   /**
-   * The stage cannot be drawn any more — the WebGL context was lost, the
-   * renderer threw, or the canvas chunk failed to load — and the page should
-   * stay on the card. Survives `resetCanvas()` on purpose: clearing it there
-   * would remount the canvas and start the whole failure over.
+   * Context lost, renderer threw or chunk failed. Survives resetCanvas():
+   * clearing it would remount the canvas and fail again.
    */
   lost: boolean;
 }
 
-/** The cursor over the viewer's frame, in viewport pixels and in clip space. */
+/** Viewport pixels and clip space. */
 export interface PointerState {
   x: number;
   y: number;
@@ -53,34 +36,31 @@ export interface PointerState {
   ny: number;
 }
 
-/** Where the viewer frame is on screen, in viewport pixels; null while it is not. */
+/** Viewport pixels. */
 export interface FrameRect {
   left: number;
   top: number;
   right: number;
   bottom: number;
-  /** set by a window that leaves the camera with the scroll: how it wants the view */
   view?: WindowView;
 }
 
-/** The building under the cursor, as the tile describes it. */
 export interface HoverState {
   name: string | null;
-  /** measured height, metres */
+  /** metres */
   h: number;
-  /** footprint, m² */
+  /** m² */
   a: number;
   use: string | null;
-  /** viewport pixels */
+  /** viewport px */
   x: number;
   y: number;
 }
 
-/** What the traffic simulation put on the streets; null until roads.bin has landed. */
+/** Null until roads.bin loads. */
 export interface TrafficSummary {
   vehicles: number;
   people: number;
-  /** kilometres of street in the graph */
   km: number;
 }
 
@@ -100,12 +80,11 @@ const listeners = new Set<Listener>();
 
 let progress = 0;
 let station = 0;
-/** 0–1: how far the page has something of its own in focus (`setFocus`); dims the wire. */
+/** 0–1 */
 let focus = 0;
 let path: FlightPath | null = null;
 let load: LoadState = INITIAL_LOAD;
 let viewer: ViewerState = INITIAL_VIEWER;
-/** When the visitor last moved the camera by hand (`steer`). */
 let steeredAt = -Infinity;
 let landmarks: Landmark[] = NO_LANDMARKS;
 let pointer: PointerState | null = null;
@@ -124,10 +103,9 @@ const subscribe = (l: Listener): (() => void) => {
   };
 };
 
-/** Where along the flight line the camera should be: the viewer's playhead while it has the camera, else the scroll. */
 const flightT = (): number => (viewer.active ? viewer.t : progress);
 
-/** Recompute the HUD's station; true when it changed. */
+/** True when it changed. */
 const syncStation = (): boolean => {
   const next = path ? stationIndex(flightT(), path.stations.length) : 0;
   if (next === station) return false;
@@ -137,11 +115,6 @@ const syncStation = (): boolean => {
 
 export const ciudadStore = {
   getProgress: () => progress,
-  /**
-   * Called per scroll frame. Notifies when the station changes, and while the
-   * viewer has the camera but the visitor has not taken it, when the scroll
-   * moves its playhead too, so entering the frame is not a cut.
-   */
   setProgress(p: number) {
     progress = p;
     const drives = viewer.active && !viewer.touched;
@@ -150,10 +123,7 @@ export const ciudadStore = {
   },
   getFlightT: flightT,
   getFocus: () => focus,
-  /**
-   * Written by the page on every frame while it holds the focus, and read by the canvas
-   * inside its own loop, like progress; nothing in React subscribes to it.
-   */
+  /** Nothing subscribes to it: the canvas reads it every frame. */
   setFocus(next: number) {
     focus = next;
   },
@@ -165,17 +135,12 @@ export const ciudadStore = {
     emit();
   },
   getViewer: () => viewer,
-  /**
-   * The frame has come on screen: take the camera where the scroll has it,
-   * over the avenue like everywhere on the line, so there is no cut; the
-   * scroll keeps driving the playhead until the visitor takes it.
-   */
+  /** Starts where the scroll is, so there is no cut. */
   activateViewer() {
     viewer = { ...INITIAL_VIEWER, active: true, t: progress };
     syncStation();
     emit();
   },
-  /** The frame has gone: back to the scroll, wherever the visitor left the line. */
   deactivateViewer() {
     if (!viewer.active) return;
     viewer = { ...viewer, active: false, playing: false };
@@ -185,20 +150,18 @@ export const ciudadStore = {
     syncStation();
     emit();
   },
-  /** Written by the frame's controls and by the canvas while it plays. */
   setViewer(patch: Partial<ViewerState>) {
     viewer = { ...viewer, ...patch, t: clamp01(patch.t ?? viewer.t) };
     syncStation();
     emit();
   },
-  /** `setViewer` for a gesture or a held control: the canvas keeps the camera right under the hand for as long as they come. */
+  /** setViewer for gestures: the camera follows more closely. */
   steer(patch: Partial<ViewerState>) {
     steeredAt = performance.now();
     ciudadStore.setViewer(patch);
   },
   getSteeredAt: () => steeredAt,
   getLandmarks: () => landmarks,
-  /** The canvas found these in a tile; each id lands once. */
   addLandmarks(found: Landmark[]) {
     const fresh = found.filter((f) => !landmarks.some((l) => l.id === f.id));
     if (fresh.length === 0) return;
@@ -206,12 +169,10 @@ export const ciudadStore = {
     emit();
   },
   getFrame: () => frame,
-  /** Written by useVeilHole every frame the window is open; read by the canvas when it places labels. */
   setFrame(next: FrameRect | null) {
     frame = next;
   },
   getPointer: () => pointer,
-  /** Written by the frame on pointer moves; read by the canvas when it picks. */
   setPointer(next: PointerState | null) {
     pointer = next;
   },
@@ -231,11 +192,7 @@ export const ciudadStore = {
     traffic = next;
     emit();
   },
-  /**
-   * Canvas unmounted: drop what it owned, keep the scroll and the verdict.
-   * Whether the viewer has the camera is the frame's (its observer says so,
-   * on screen or not), so that survives; its pose goes, back to the scroll's.
-   */
+  /** Keeps the scroll, `lost` and whether the viewer is active. */
   resetCanvas() {
     path = null;
     station = 0;
@@ -248,7 +205,6 @@ export const ciudadStore = {
     load = { ...INITIAL_LOAD, lost: load.lost };
     emit();
   },
-  /** Page unmounted: back to the initial state for the next visit. */
   resetAll() {
     progress = 0;
     station = 0;
@@ -290,7 +246,6 @@ export const useLoadState = (): LoadState =>
 export const useViewer = (): ViewerState =>
   useSyncExternalStore(subscribe, ciudadStore.getViewer, serverViewer);
 
-/** Whether the viewer has the camera, without a render for every move it makes. */
 export const useViewerActive = (): boolean =>
   useSyncExternalStore(subscribe, viewerActive, serverViewerActive);
 

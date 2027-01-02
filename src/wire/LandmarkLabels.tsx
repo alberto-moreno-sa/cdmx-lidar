@@ -11,18 +11,7 @@ import {
 const PILL =
   "rounded-sm bg-[#05070a]/80 px-1.5 py-0.5 font-mono text-[10px] uppercase leading-tight tracking-[0.1em] backdrop-blur-[2px] sm:text-[11px]";
 
-/**
- * The viewer's readouts, in a fixed layer over the stage.
- *
- * The towers' labels are rendered here once, one element a landmark found in
- * the tiles (or placed by hand: the monuments, which print their note in
- * place of the heights), and CityCanvas moves them every frame to where the
- * roof projects (by LABEL_ATTR), hiding the ones that would collide or sit too
- * far, and flipping one to the left of its roof (`data-flip`) when the
- * frame's edge is in the way. The hover readout follows the cursor at the pixel the canvas picked
- * at. useVeilHole clips this layer to the frame, so nothing shows outside
- * it, and the layer only fades in while the viewer has the camera.
- */
+/** Rendered once; CityCanvas positions them by LABEL_ATTR every frame. */
 export const LandmarkLabels = () => {
   const landmarks = useLandmarks();
   const hover = useHover();
@@ -45,8 +34,6 @@ export const LandmarkLabels = () => {
           <span className="mt-[3px] block h-1.5 w-1.5 shrink-0 rounded-full bg-accent shadow-[0_0_8px_rgba(102,217,237,0.9)]" />
           <span className={cx(PILL, "flex flex-col gap-px text-text-primary")}>
             {l.kind === "monument" ? (
-              // On a phone the frame is too narrow for the full name beside
-              // the column: the short one, and the note goes.
               <>
                 <span className="text-accent sm:hidden">{l.short}</span>
                 <span className="text-accent max-sm:hidden">{l.name}</span>

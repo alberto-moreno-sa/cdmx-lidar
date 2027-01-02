@@ -1,44 +1,31 @@
 /**
- * wire/roads.ts — The corridor's streets, decoded from `roads.bin`.
- *
- * `scripts/bake-roads.py` cuts the OpenStreetMap ways inside the tile grid
- * into a graph of edges between junctions and sets each vertex on the LiDAR
- * ground. This module reads that file into scene metres (the first flight
- * station at the origin, z above the flight's ground reference), builds the
- * node→edges index the traffic needs to turn corners, and samples a point
- * and heading at any distance along an edge. Pure; the fetch is the only
- * I/O and lives at the bottom.
- *
- * Wire layout, as the baker writes it (little-endian):
- *   uint32        header length
- *   <headerLen>   UTF-8 JSON header (RoadsHeader)
- *   <rest>        gzip: E × {u16 a, u16 b, u8 cls, u8 flags, u16 n},
- *                 then P × {u16 x, u16 y, i16 z}
+ * roads.bin, written by scripts/bake-roads.py. Little-endian: uint32 header
+ * length, JSON header (RoadsHeader), then gzip: E × {u16 a, u16 b, u8 cls, u8
+ * flags, u16 n}, P × {u16 x, u16 y, i16 z}.
  */
 import { cityDataUrl } from "../data";
 import type { Vec2 } from "./corridor";
 
 export const roadsUrl = (): string => cityDataUrl("roads.bin");
 
-/** Edge classes, in the baker's order. */
+/** Same order as bake-roads.py. */
 export const ROAD_MAJOR = 0;
 export const ROAD_MINOR = 1;
 export const ROAD_WALK = 2;
 export const ROAD_CYCLE = 3;
 export type RoadClass = 0 | 1 | 2 | 3;
 
-/** Flag bits on an edge, as the baker sets them. */
+/** Same bits as bake-roads.py. */
 export const FLAG = {
-  /** travel a→b only */
+  /** a→b only */
   oneway: 1,
-  /** a Metrobús route runs here */
+  /** Metrobús route */
   bus: 2,
   bridge: 4,
-  /** no sidewalk to walk: motorway, foot=no, or the sidewalk is mapped apart */
+  /** no sidewalk, or mapped apart */
   nofoot: 8,
-  /** a ramp */
   link: 16,
-  /** a bus lane: not for cars */
+  /** closed to cars */
   busonly: 32,
 } as const;
 
@@ -54,23 +41,22 @@ export interface RoadsHeader {
   points: number;
   classes: string[];
   flags: Record<string, number>;
-  /** kilometres per class name */
+  /** per class */
   km: Record<string, number>;
   source: string;
 }
 
-/** An edge before its lengths and index are known. */
 export interface RawEdge {
   a: number;
   b: number;
   cls: RoadClass;
   flags: number;
-  /** xyz triples, scene metres */
+  /** xyz, scene metres */
   pts: Float32Array;
 }
 
 export interface RoadEdge extends RawEdge {
-  /** cumulative 2-D length at each vertex; cum[0] = 0 */
+  /** cumulative 2-D length per vertex */
   cum: Float32Array;
   length: number;
 }
@@ -78,16 +64,15 @@ export interface RoadEdge extends RawEdge {
 export interface RoadNetwork {
   nodeCount: number;
   edges: RoadEdge[];
-  /** edge indices touching each node */
+  /** edges touching each node */
   incident: Int32Array[];
-  /** kilometres per class name, from the header */
+  /** per class */
   km: Record<string, number>;
 }
 
 export const hasFlag = (edge: RawEdge, flag: number): boolean =>
   (edge.flags & flag) !== 0;
 
-/** Lengths and the node index; shared by the decoder and the tests. */
 export const buildNetwork = (
   nodeCount: number,
   raw: RawEdge[],
@@ -115,11 +100,6 @@ export const buildNetwork = (
   return { nodeCount, edges, incident, km };
 };
 
-/**
- * Decode the gunzipped payload into scene metres. `origin` and `ground` are
- * the scene's own (the flight path's), so a file baked against another
- * station or datum still lands where it should.
- */
 export const decodeRoads = (
   header: RoadsHeader,
   payload: Uint8Array,
@@ -168,10 +148,8 @@ export const decodeRoads = (
 };
 
 /**
- * The point `d` metres from the edge's start, with the unit heading of its
- * segment, into `out` as [x, y, z, hx, hy]. `hint` is the segment the caller
- * was on last time; the search walks from there, so an agent that crosses
- * one vertex a frame costs one comparison. Returns the segment found.
+ * Writes [x, y, z, hx, hy] into `out` and returns the segment found. `hint` is
+ * the previous one, which keeps the search short.
  */
 export const sampleEdge = (
   edge: RoadEdge,
@@ -206,9 +184,7 @@ async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
 }
 
 /**
- * The streets, from the response the page fetched ahead (preload.ts) when
- * there is one, else from the network. The abort is honoured after every
- * await even on a preloaded response, which carries no signal.
+ * Checks the abort after every await: a preloaded response carries no signal.
  */
 export const fetchRoads = async (
   url: string,

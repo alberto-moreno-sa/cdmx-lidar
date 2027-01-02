@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { MONUMENTS } from "./landmarks";
-import {
-  ANGEL_TOP,
-  DIANA_TOP,
-  angelSegments,
-  dianaSegments,
-  monumentSegments,
-} from "./monuments";
+import { angelSegments, dianaSegments, monumentSegments } from "./monuments";
+
+/** metres, to the wreath and to the bow */
+const ANGEL_TOP = 45.6;
+const DIANA_TOP = 7.2;
 
 const measure = (s: ArrayLike<number>) => {
   let maxZ = -Infinity;
@@ -42,7 +40,6 @@ describe("the Ángel", () => {
     expect(m.maxR).toBeLessThanOrEqual(17.001);
     expect(m.segments).toBeGreaterThan(300);
     expect(m.segments).toBeLessThan(1500);
-    // The wreath is in her raised hand, off the axis, but not by much.
     expect(Math.hypot(...m.apex)).toBeLessThan(2);
   });
 });
@@ -66,8 +63,6 @@ describe("monumentSegments", () => {
     expect(all.length).toBe(angelSegments().length + dianaSegments().length);
     const angel = MONUMENTS.find((m) => m.id === "angel")!;
     const m = measure(all);
-    // The highest vertex is the Ángel's wreath, over the Ángel's roundabout
-    // (float32, so to the millimetre).
     expect(m.maxZ).toBeCloseTo(ANGEL_TOP, 3);
     expect(
       Math.hypot(

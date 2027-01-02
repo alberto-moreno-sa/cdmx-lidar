@@ -1,11 +1,6 @@
 import { defineConfig } from "tsup";
 
-/**
- * Two entries that share chunks: `.` (store, hooks, HUD, pure maths — no
- * three.js) and `./canvas` (the wireframe stage, three.js). Splitting keeps
- * every shared module — the store above all — in one chunk, so a consumer
- * that loads the canvas lazily still writes the same store the HUD reads.
- */
+/** Two entries sharing chunks, so both use the same store. */
 export default defineConfig({
   entry: {
     index: "src/index.ts",

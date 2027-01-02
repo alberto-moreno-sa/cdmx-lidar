@@ -1,55 +1,37 @@
 /**
- * wire/castle.ts — The Castillo de Chapultepec as wire, where the flight ends.
- *
- * In the tiles it is one footprint raised to its roof: a box. Here it is the
- * building. The plan is the tiles' own (Overture / OpenStreetMap: the outline,
- * the roof garden, the tower), and so are the heights, all from the LiDAR:
- * the roof 15.1 m over the terrace, the garden 7.9 m, the tower's square foot
- * 16 m and its deck 24.5 m. What stands on them follows the building as it is
- * seen from the air: the front of five arches and five windows that looks
- * down the avenue, between its two round turrets; the Alcázar's galleries;
- * the Caballero Alto in the middle of the garden with its ring of arched
- * windows, its battlements and the flag; the Colegio Militar behind, under
- * two barrel vaults; and the terrace on its rubble wall.
- *
- * Unlike the city it is solid: `faces` hides whatever is behind it, so the
- * front reads as a front. Local metres: a along the building (east-north-east,
- * toward the avenue), b across it (north-north-west), z up from the terrace,
- * the origin under the tower.
+ * The Castillo de Chapultepec. Plan from Overture/OpenStreetMap, heights from
+ * the LiDAR. Local metres: a along the building (east-north-east), b across it
+ * (north-north-west), z up from the terrace, origin under the tower.
  */
 import { ShapeUtils, Vector2 } from "three";
 import type { Vec2 } from "./corridor";
 import { Wire, polygon, type P } from "./pen";
 import { WIRE_ACCENT, WIRE_DIM, type Rgb } from "./wireframe";
 
-/** The tower's centre in projected metres, and the way the building lies. */
+/** Projected metres. */
 export const CASTLE = {
   x: 480963.6,
   y: 2147380.4,
-  /** radians from east to the long axis */
+  /** radians from east */
   turn: Math.atan2(20.8, 56),
-  /** the terrace, metres above the ellipsoid: the LiDAR ground under the footprint */
+  /** metres above the ellipsoid */
   base: 2279.7,
 } as const;
 
-/** Its name in the tiles, on the footprint this drawing replaces. */
+/** Its name in the tiles. */
 export const CASTLE_NAME = "Museo Nacional de Historia Castillo de Chapultepec";
 
-/** Heights over the terrace, metres, as the LiDAR gives them. */
+/** Metres over the terrace, from the LiDAR. */
 export const ROOF = 15.1;
 export const GARDEN = 7.9;
 export const TOWER_FOOT = 16;
 export const TOWER_DECK = 24.5;
-/** Half the side of the tower's square foot: its footprint is 10.5 m. */
 const TOWER_HALF = 5.25;
-/** The masonry over the last roof: parapets and balustrades. */
 const PARAPET = 1.1;
-/** Where the upper floor starts, on the outside. */
 const FLOOR = 7.6;
 
 type Pt = readonly [a: number, b: number];
 
-/** The outline, corner by corner. */
 const OUTLINE: readonly Pt[] = [
   [-69.6, 32.4],
   [-75.1, 31.2],
@@ -90,7 +72,6 @@ const OUTLINE: readonly Pt[] = [
   [-64.3, 31.3],
 ];
 
-/** The roof garden in the Alcázar, open to the sky around the tower. */
 const COURT: readonly Pt[] = [
   [-20.5, 20.6],
   [10.3, 20.5],
@@ -102,7 +83,6 @@ const COURT: readonly Pt[] = [
   [-20.3, -21],
 ];
 
-/** The terrace's edge, from the north wall round the front to the patio's gate. */
 const TERRACE: readonly Pt[] = [
   [-56, 26.3],
   [-50, 33],
@@ -130,10 +110,8 @@ const TERRACE: readonly Pt[] = [
   [-102, -38],
   [-136, -36],
 ];
-/** How far the terrace's rubble wall goes down into the hill. */
 const WALL_DEPTH = 9;
 
-/** The Colegio Militar's two barrel vaults, end to end. */
 const VAULTS: ReadonlyArray<{ a0: number; a1: number }> = [
   { a0: -131, a1: -99 },
   { a0: -97, a1: -63 },
@@ -143,7 +121,6 @@ const VAULT = { b0: 3, b1: 18, spring: 16, rise: 4.6 } as const;
 const at = (p: Pt, z: number): P => [p[0], p[1], z];
 const level = (pts: readonly Pt[], z: number): P[] => pts.map((p) => at(p, z));
 
-/** A wall between two corners, addressed in metres along it. */
 class Wall {
   readonly len: number;
 
@@ -167,7 +144,7 @@ class Wall {
 const wallsOf = (pts: readonly Pt[]): Wall[] =>
   pts.map((p, i) => new Wall(p, pts[(i + 1) % pts.length]));
 
-/** A round-headed opening, `w` wide and `h` tall, its middle at `u`. */
+/** `w` wide, `h` tall, centred on `u`. */
 const arch = (
   w: Wire,
   wall: Wall,
@@ -187,7 +164,6 @@ const arch = (
   w.poly(pts);
 };
 
-/** A square-headed window with `cols` × `rows` panes. */
 const panes = (
   frame: Wire,
   bars: Wire,
@@ -213,7 +189,6 @@ const panes = (
   }
 };
 
-/** A rail on balusters along a line of corners. */
 const balustrade = (
   rail: Wire,
   posts: Wire,
@@ -233,7 +208,6 @@ const balustrade = (
   }
 };
 
-/** A vertical cylinder of `n` sides standing off the origin. */
 const drum = (
   w: Wire,
   c: Pt,
@@ -250,13 +224,11 @@ const drum = (
 const hoop = (w: Wire, c: Pt, r: number, z: number, n: number): void =>
   w.poly(polygon(r, z, n, c[0], c[1]), true);
 
-/** Two weights of line: the building's edges, and what is drawn on its walls. */
 export interface CastleLines {
   strong: number[];
   soft: number[];
 }
 
-/** Openings on every outer wall but the front: doors and arches below, galleries or windows above. */
 const drawWalls = (strong: Wire, soft: Wire): void => {
   for (const wall of wallsOf(OUTLINE)) {
     strong.seg(wall.at(0, 0), wall.at(0, ROOF));
@@ -266,7 +238,6 @@ const drawWalls = (strong: Wire, soft: Wire): void => {
       drawFront(strong, soft, wall);
       continue;
     }
-    // The Alcázar and the wing beside it open in galleries; the college in windows.
     const gallery = Math.min(wall.p[0], wall.q[0]) > -60;
     const n = Math.max(1, Math.round(wall.len / 4.6));
     const bay = wall.len / n;
@@ -290,7 +261,6 @@ const drawWalls = (strong: Wire, soft: Wire): void => {
   }
 };
 
-/** The front: five arches under five tall windows, a door and a window at each end. */
 const drawFront = (strong: Wire, soft: Wire, wall: Wall): void => {
   const end = 4.6;
   const bay = (wall.len - end * 2) / 5;
@@ -305,7 +275,6 @@ const drawFront = (strong: Wire, soft: Wire, wall: Wall): void => {
   }
 };
 
-/** The outline's level lines: the cornice between floors, the roof and its balustrade. */
 const drawCornices = (strong: Wire, soft: Wire): void => {
   strong.poly(level(OUTLINE, 0), true);
   strong.poly(level(OUTLINE, ROOF), true);
@@ -314,7 +283,6 @@ const drawCornices = (strong: Wire, soft: Wire): void => {
   balustrade(strong, soft, OUTLINE, ROOF, true);
 };
 
-/** The garden on the roof: its gallery, and the beds round the tower. */
 const drawGarden = (strong: Wire, soft: Wire): void => {
   strong.poly(level(COURT, ROOF), true);
   strong.poly(level(COURT, GARDEN), true);
@@ -348,7 +316,6 @@ const drawGarden = (strong: Wire, soft: Wire): void => {
   }
 };
 
-/** The Caballero Alto: the square foot, the shaft, the ring of windows, the battlements, the flag. */
 const drawTower = (strong: Wire, soft: Wire): void => {
   const h = TOWER_HALF;
   const foot: Pt[] = [
@@ -369,7 +336,6 @@ const drawTower = (strong: Wire, soft: Wire): void => {
 
   const c: Pt = [0, 0];
   const n = 16;
-  // The shaft up to the corbels, then the lookout, a little wider.
   const corbel = 19.6;
   hoop(strong, c, 3.9, TOWER_FOOT, n);
   drum(soft, c, 3.9, TOWER_FOOT, 3.9, corbel - 0.6, n);
@@ -383,7 +349,6 @@ const drawTower = (strong: Wire, soft: Wire): void => {
   });
   hoop(strong, c, 5, TOWER_DECK, n);
   drum(soft, c, 4.5, TOWER_DECK - 0.4, 5, TOWER_DECK, n);
-  // Battlements: every other face of a ring of thirty-two.
   const teeth = polygon(5, 0, 32).map(([a, b]): Pt => [a, b]);
   hoop(strong, c, 5, TOWER_DECK + 0.6, 32);
   wallsOf(teeth).forEach((wall, i) => {
@@ -395,7 +360,6 @@ const drawTower = (strong: Wire, soft: Wire): void => {
       wall.at(wall.len, TOWER_DECK + 0.6),
     ]);
   });
-  // The flag, flying down the avenue's cross wind.
   strong.seg([0, 0, TOWER_DECK], [0, 0, CASTLE_TOP]);
   const top = CASTLE_TOP - 0.4;
   const cloth = (z: number): P[] =>
@@ -409,10 +373,9 @@ const drawTower = (strong: Wire, soft: Wire): void => {
   strong.seg(cloth(top)[4], cloth(top - 3)[4]);
 };
 
-/** Top of the flagpole over the terrace: nine metres of it above the deck, as in the photographs. */
+/** Flagpole height estimated from photographs. */
 export const CASTLE_TOP = TOWER_DECK + 9;
 
-/** The front's turrets: one in the corner by the patio, from the ground; one over the north corner. */
 const TURRETS: ReadonlyArray<{ c: Pt; r: number; z0: number; z1: number }> = [
   { c: [24.6, -17.4], r: 2.4, z0: 0, z1: ROOF + 5.4 },
   { c: [32.2, 19.6], r: 2.2, z0: ROOF, z1: ROOF + 6 },
@@ -429,7 +392,6 @@ const drawTurrets = (strong: Wire, soft: Wire): void => {
   }
 };
 
-/** The attic over the front, a storey back from its balustrade. */
 const ATTIC: readonly Pt[] = [
   [22.6, -12.6],
   [32.6, -12.6],
@@ -464,7 +426,6 @@ const drawRoofs = (strong: Wire, soft: Wire): void => {
   }
 };
 
-/** The terrace: its balustrade, the rubble wall under it with its courses, the fountain in the patio. */
 const drawTerrace = (strong: Wire, soft: Wire): void => {
   strong.poly(level(TERRACE, 0));
   balustrade(strong, soft, TERRACE, 0, false, 3);
@@ -488,7 +449,6 @@ const drawTerrace = (strong: Wire, soft: Wire): void => {
     hoop(strong, fountain, r, z, 20);
 };
 
-/** The Castillo's lines, in its own frame. */
 export const castleLines = (): CastleLines => {
   const strong = new Wire();
   const soft = new Wire();
@@ -502,7 +462,6 @@ export const castleLines = (): CastleLines => {
   return { strong: strong.out, soft: soft.out };
 };
 
-/** Triangles that hide what is behind the building, three points each, in its own frame. */
 export const castleFaces = (): number[] => {
   const out: number[] = [];
   const tri = (p: P, q: P, r: P) => out.push(...p, ...q, ...r);
@@ -559,7 +518,6 @@ export const castleFaces = (): number[] => {
   return out;
 };
 
-/** Is this building of the tiles one this drawing replaces: the box itself, or the tower's? */
 export const isCastle = (
   b: { t?: string | null },
   centre: Vec2 | null = null,
@@ -574,14 +532,12 @@ export interface CastleBuffers {
   faces: Float32Array;
 }
 
-/** Strong lines at the accent; soft ones sunk toward the page. */
 const SOFT: Rgb = [
   WIRE_DIM[0] + (WIRE_ACCENT[0] - WIRE_DIM[0]) * 0.32,
   WIRE_DIM[1] + (WIRE_ACCENT[1] - WIRE_DIM[1]) * 0.32,
   WIRE_DIM[2] + (WIRE_ACCENT[2] - WIRE_DIM[2]) * 0.32,
 ];
 
-/** The Castillo in scene metres (relative to `origin`), its terrace at the height the LiDAR gives. */
 export const castleBuffers = (
   origin: Vec2,
   groundRef: number,
@@ -621,10 +577,10 @@ const within = (pts: readonly Pt[], a: number, b: number): boolean => {
   return odd;
 };
 
-/** No part of the building or its terrace is farther than this from the tower, metres. */
+/** Metres from the tower to the farthest point of the terrace. */
 const REACH = 150;
 
-/** Is this point, in projected metres, on the building or its terrace? */
+/** Projected metres. */
 export const onCastle = (x: number, y: number): boolean => {
   const dx = x - CASTLE.x;
   const dy = y - CASTLE.y;

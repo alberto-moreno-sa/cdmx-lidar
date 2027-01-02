@@ -1,25 +1,21 @@
-"""INEGI high-resolution elevation models: discovery, download and rasters.
+"""INEGI 1.5 m elevation models: discovery, download and rasters.
 
-INEGI publishes 1.5 m LiDAR-derived elevation models for Mexico, in two flavours
-— *superficie* (first return: buildings and canopy included) and *terreno*
-(bare earth). The public download portal is an interactive map with no
-documented API, but the page's own JavaScript talks to three endpoints, and
-those are stable enough to script:
+The portal has no documented API; these are the endpoints its own page uses:
 
-    getFormato10k.do    -> every 1:10 000 sheet available for a resolution/model
-    getF10KDescarga.do  -> the download record for one sheet
-    <url_descarga>_b.zip / _t.zip -> the BIL / GeoTIFF archive
+    getFormato10k.do    -> 1:10 000 sheets for a resolution/model
+    getF10KDescarga.do  -> download record for one sheet
+    <url_descarga>_b.zip / _t.zip -> BIL / GeoTIFF archive
 
-Rasters ship as plain BIL: a flat float32 array described by an ESRI ``.hdr``,
-projected in EPSG:6369 (Mexico ITRF2008 / UTM zone 14N).
+Rasters are flat float32 BIL with an ESRI ``.hdr``, in EPSG:6369.
 
-Data licence: free use with attribution — "Fuente: INEGI". See
+Free use with attribution ("Fuente: INEGI"):
 https://www.inegi.org.mx/inegi/terminos.html
 """
 from __future__ import annotations
 
 import math
 import os
+import shutil
 import time
 import urllib.error
 import urllib.parse
@@ -33,7 +29,6 @@ PORTAL = "https://www.inegi.org.mx/app/geo2/elevacionesmex"
 UTM14N = "EPSG:6369"
 UA = "Mozilla/5.0 (compatible; cdmx-lidar/1.0)"
 
-#: Model type codes used by the portal.
 SURFACE, TERRAIN = "S", "T"
 
 
@@ -52,18 +47,14 @@ def _post(path: str, data: dict) -> bytes:
 
 
 def sheets(resolution: str = "1.5", model: str = SURFACE) -> list[dict]:
-    """Every 1:10 000 sheet published for this resolution and model.
-
-    Each entry is ``{"cve": sheet code, "x": ..., "y": ...}`` with the centre in
-    EPSG:3857, which is what the portal's map uses.
-    """
+    """``{"cve": sheet code, "x": ..., "y": ...}`` per sheet, centres in EPSG:3857."""
     import json
 
     return json.loads(_post("getFormato10k.do", {"res": resolution, "mod": model}))
 
 
 def download_record(cve: str, resolution: str = "1.5", model: str = SURFACE) -> dict | None:
-    """The catalogue record for one sheet, or None when the sheet is not published."""
+    """None when the sheet is not published."""
     import json
 
     rows = json.loads(
@@ -83,11 +74,10 @@ def sheets_covering(
     resolution: str = "1.5",
     model: str = SURFACE,
 ) -> list[str]:
-    """Sheet codes whose footprint intersects a west/south/east/north box.
+    """Sheet codes that intersect a west/south/east/north box.
 
-    The portal only gives sheet centres, so the tile size is recovered from the
-    smallest spacing between distinct centres — the grid is regular, and this
-    avoids hardcoding a figure that differs between INEGI's map series.
+    The portal only gives centres: the sheet size is the smallest spacing
+    between them.
     """
     grid = sheets(resolution, model)
     w, s, e, n = bbox_wgs84
@@ -108,8 +98,7 @@ def sheets_covering(
 
 
 def fetch(url: str, dest: str, tries: int = 4) -> str:
-    """Download with retries, writing through a temp name so a partial file is
-    never mistaken for a complete one on a later run."""
+    """Download with retries, through a temp name so a partial file is never kept."""
     if os.path.exists(dest):
         return dest
     os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
@@ -120,12 +109,34 @@ def fetch(url: str, dest: str, tries: int = 4) -> str:
             with urllib.request.urlopen(req, timeout=900) as r, open(dest + ".part", "wb") as f:
                 while chunk := r.read(1 << 20):
                     f.write(chunk)
+                size, expected = f.tell(), r.headers.get("Content-Length")
+            if expected and size != int(expected):
+                raise OSError(f"got {size} of {expected} bytes")
             os.replace(dest + ".part", dest)
             return dest
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             last = exc
             time.sleep(2**attempt)
     raise RuntimeError(f"download failed after {tries} tries: {url}") from last
+
+
+def _unpack(zip_path: str, target: str) -> None:
+    part = target + ".part"
+    shutil.rmtree(part, ignore_errors=True)
+    root = os.path.realpath(part)
+    with zipfile.ZipFile(zip_path) as z:
+        for m in z.namelist():
+            # Member names use Windows separators.
+            name = m.replace("\\", "/")
+            if name.endswith("/"):
+                continue
+            dst = os.path.realpath(os.path.join(root, name))
+            if not dst.startswith(root + os.sep):
+                raise ValueError(f"unsafe path in {zip_path}: {m}")
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            with z.open(m) as src, open(dst, "wb") as f:
+                shutil.copyfileobj(src, f)
+    os.replace(part, target)
 
 
 def download_sheets(
@@ -135,7 +146,7 @@ def download_sheets(
     model: str = SURFACE,
     fmt: str = "b",
 ) -> list[str]:
-    """Fetch and unpack sheets. ``fmt`` is 'b' for BIL or 't' for GeoTIFF."""
+    """``fmt`` is 'b' for BIL or 't' for GeoTIFF."""
     paths = []
     for cve in codes:
         rec = download_record(cve, resolution, model)
@@ -146,16 +157,7 @@ def download_sheets(
         fetch(f"{rec['url_descarga']}_{fmt}.zip", zip_path)
         target = os.path.join(out_dir, cve)
         if not os.path.isdir(target):
-            with zipfile.ZipFile(zip_path) as z:
-                # INEGI archives use Windows separators in member names.
-                for m in z.namelist():
-                    safe = m.replace("\\", "/")
-                    if safe.endswith("/"):
-                        continue
-                    dst = os.path.join(target, safe)
-                    os.makedirs(os.path.dirname(dst), exist_ok=True)
-                    with z.open(m) as src, open(dst, "wb") as f:
-                        f.write(src.read())
+            _unpack(zip_path, target)
         paths.append(target)
         print(f"  {cve}: {rec['titulo'][:60]}… ({rec['archivo']})")
     return paths
@@ -163,7 +165,7 @@ def download_sheets(
 
 @dataclass
 class Raster:
-    """A north-up float32 grid with its upper-left cell centre and step."""
+    """North-up float32 grid: upper-left cell centre and step."""
 
     z: np.ndarray
     x0: float
@@ -175,7 +177,7 @@ class Raster:
         return self.z.shape
 
     def index_of(self, x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """Projected coordinates -> (row, col), clamped to the grid."""
+        """Projected coordinates -> (row, col), clamped."""
         c = np.clip(((x - self.x0) / self.step).astype(int), 0, self.z.shape[1] - 1)
         r = np.clip(((self.y1 - y) / self.step).astype(int), 0, self.z.shape[0] - 1)
         return r, c
@@ -192,22 +194,19 @@ def read_hdr(path: str) -> dict:
 
 
 def read_bil(base: str) -> Raster:
-    """Read a BIL raster given its path without extension."""
+    """``base`` is the path without extension."""
     h = read_hdr(base + ".hdr")
     z = np.fromfile(base + ".bil", dtype="<f4").reshape(int(h["NROWS"]), int(h["NCOLS"]))
     nodata = float(h["NODATA"])
-    # NODATA is a large negative sentinel; compare with a margin rather than for
-    # equality, because the value in the header is rounded.
+    # The header rounds the NODATA value: compare with a margin.
     z = np.where(z <= nodata * 0.999, np.nan, z)
     return Raster(z, float(h["ULXMAP"]), float(h["ULYMAP"]), float(h["XDIM"]))
 
 
 def mosaic(rasters: list[Raster]) -> Raster:
-    """Union rasters sharing a step onto one grid.
+    """Union rasters that share a step.
 
-    Sheets are placed by index offset rather than resampled: interpolating a
-    surface model would round off the building edges this pipeline exists to
-    measure.
+    Placed by offset, not resampled: interpolating would blur the roof edges.
     """
     if not rasters:
         raise ValueError("nothing to mosaic")
@@ -232,7 +231,6 @@ def mosaic(rasters: list[Raster]) -> Raster:
 
 
 def load_mosaic(dirs: list[str], suffix: str) -> Raster:
-    """Read every ``*_<suffix>.bil`` under the given sheet directories."""
     import glob
 
     bases = sorted(

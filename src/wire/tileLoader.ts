@@ -1,31 +1,21 @@
 /**
- * wire/tileLoader.ts — Fetch + decode one city tile.
- *
- * A tile holds a ground+canopy height grid and the buildings whose centroid
- * falls inside it. Both come from the same gzip stream: the grid as row-major
- * uint16 quantised over the tile's own z range, then each building's footprint
- * ring as uint16 pairs in tile-local coordinates. Building attributes travel in
- * the JSON header, where they stay readable and compress well.
- *
- * Wire layout (little-endian):
- *   uint32        header length
- *   <headerLen>   UTF-8 JSON header
- *   <rest>        gzip: (gw*gw) uint16 grid, then sum(n_i) uint16 ring pairs
+ * Little-endian: uint32 header length, JSON header, then gzip: gw × gw uint16
+ * heights and the uint16 ring pairs of each building.
  */
 import { cityDataUrl } from "../data";
 
 export interface BuildingAttrs {
-  /** vertex count of the footprint ring */
+  /** vertices in the ring */
   n: number;
-  /** ground elevation at the footprint, metres above the ellipsoid */
+  /** ground, metres above the ellipsoid */
   b: number;
   /** measured height, metres */
   h: number;
-  /** footprint area, m² */
+  /** footprint, m² */
   a: number;
-  /** class or subtype, when Overture carries one */
+  /** Overture class */
   c?: string | null;
-  /** name, when Overture carries one */
+  /** Overture name */
   t?: string | null;
 }
 
@@ -44,27 +34,26 @@ export interface TileHeader {
 }
 
 export interface Building extends BuildingAttrs {
-  /** footprint ring in tile-local metres, [x0,y0, x1,y1, …] with y pointing north */
+  /** tile-local metres, [x0,y0, x1,y1, …], y north */
   ring: Float32Array;
 }
 
 export interface ParsedTile {
   tx: number;
   ty: number;
-  /** tile origin in projected metres (north-west corner) */
+  /** north-west corner, projected metres */
   x0: number;
   y1: number;
   tile: number;
   grid: number;
   gw: number;
-  /** ground + canopy heights, row-major, metres */
+  /** metres, row-major */
   heights: Float32Array;
   zMin: number;
   zMax: number;
   buildings: Building[];
 }
 
-export const tileKey = (tx: number, ty: number): string => `${tx}_${ty}`;
 export const tileUrl = (tx: number, ty: number): string =>
   cityDataUrl(`t_${tx}_${ty}.bin`);
 
@@ -75,7 +64,7 @@ async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-/** Ring coordinates were packed over a 1500 m span offset by 250 m; undo that. */
+/** Rings are packed over 1500 m with a 250 m offset. */
 const RING_SPAN = 1500 / 65535;
 const RING_OFFSET = 250;
 
@@ -90,7 +79,6 @@ export const fetchTile = async (
   return parseTile(await res.arrayBuffer());
 };
 
-/** Decode a tile's file: the header's JSON, then the heights and rings, gzipped. */
 export const parseTile = async (buf: ArrayBuffer): Promise<ParsedTile> => {
   const headerLen = new DataView(buf).getUint32(0, true);
   const header = JSON.parse(
@@ -112,7 +100,7 @@ export const parseTile = async (buf: ArrayBuffer): Promise<ParsedTile> => {
     const ring = new Float32Array(b.n * 2);
     for (let i = 0; i < b.n; i++) {
       ring[i * 2] = u16[p + i * 2] * RING_SPAN - RING_OFFSET;
-      // packed as distance south of the tile's north edge
+      // stored as distance south of the north edge
       ring[i * 2 + 1] = -(u16[p + i * 2 + 1] * RING_SPAN - RING_OFFSET);
     }
     p += b.n * 2;
@@ -134,8 +122,5 @@ export const parseTile = async (buf: ArrayBuffer): Promise<ParsedTile> => {
   };
 };
 
-/**
- * Tallest building in the dataset (Torre Reforma measures 236 m): the ceiling
- * the wire normalises heights against.
- */
+/** Metres; the tallest measures 236. */
 export const MAX_BUILDING_HEIGHT = 240;

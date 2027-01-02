@@ -8,7 +8,7 @@ describe("createClaim", () => {
   it("leaves the page its scroll when the frame comes under a cursor that rests", () => {
     const claim = createClaim();
     claim.moved(700, 400);
-    // The browser repeats the cursor's place as the page goes by under it.
+    // Browsers repeat the cursor's position while the page scrolls under it.
     for (let i = 0; i < 20; i++) {
       claim.scrolled();
       claim.moved(700, 400);
@@ -53,7 +53,6 @@ describe("createClaim", () => {
     claim.left();
     expect(claim.has(NOTCHED)).toBe(false);
     expect(claim.has(TRACKPAD)).toBe(false);
-    // Nor does coming back somewhere else count as having gone there.
     claim.moved(900, 100);
     expect(claim.has(TRACKPAD)).toBe(false);
   });

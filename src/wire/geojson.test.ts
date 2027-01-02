@@ -6,7 +6,6 @@ describe("heroPoint", () => {
     const f = heroPoint();
     expect(f.type).toBe("Feature");
     expect(f.geometry.type).toBe("Point");
-    // GeoJSON is [longitude, latitude] — the reverse of how people say it.
     expect(f.geometry.coordinates).toEqual([HERO_COORDS.lon, HERO_COORDS.lat]);
     expect(f.geometry.coordinates[0]).toBeCloseTo(-99.1676, 4);
     expect(f.geometry.coordinates[1]).toBeCloseTo(19.427, 4);

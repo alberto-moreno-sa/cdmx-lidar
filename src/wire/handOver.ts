@@ -1,9 +1,8 @@
 import type { BufferAttribute } from "three";
 
 /**
- * Once uploaded, an attribute nobody reads or rewrites needs no copy on this
- * side. three itself reads the positions once, for the bounding sphere it
- * sorts and culls by: have that computed before handing them over.
+ * Frees the CPU copy once uploaded. The bounding sphere has to be computed
+ * first.
  */
 export const handOver = <T extends BufferAttribute>(attribute: T): T => {
   attribute.onUpload(() => {

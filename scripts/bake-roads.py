@@ -1,29 +1,18 @@
 #!/usr/bin/env python3
-"""
-bake-roads.py — The corridor's streets, for the viewer's simulated traffic
-(``src/wire/traffic.ts``).
-
-Takes the OpenStreetMap ways inside the LiDAR tile grid (Overpass JSON), cuts
-them into a graph of edges between junctions, puts each vertex on the LiDAR
-ground, and writes `data/city/roads.bin` in the tiles' own wire
-layout: a uint32 header length, a JSON header, then a gzip payload.
+"""Bake the corridor's streets into ``data/city/roads.bin``.
 
     python3 scripts/bake-roads.py --fetch /tmp/osm      # download, then bake
     python3 scripts/bake-roads.py roads.json metrobus.json
 
-Payload (little-endian, after gunzip):
+Little-endian: a uint32 header length, a JSON header, then gzip:
     edges   E × { uint16 a, uint16 b, uint8 cls, uint8 flags, uint16 n }
     points  P × { uint16 x, uint16 y, int16 z }
-with x,y quantised over the header's `bbox` (metres from `origin`, the first
-flight station) and z in decimetres above the header's `ground`. Edge classes
-and flag bits are listed in the header, so the reader never guesses.
+x,y are quantised over the header's `bbox`, in metres from `origin`; z is in
+decimetres above `ground`.
 
-Ground: the tiles carry the LiDAR *surface* (ground + canopy), so a street
-under Reforma's trees reads 15 m too high at its centreline. Each vertex
-takes the lowest post within ±2 cells (a 15 m window), bounded to 4 m under
-the window's median so a sunken lane next door cannot pull it down. Bridges
-and viaducts (layer ≥ 1) take the median instead: the deck is the surface.
-Tunnels are left out; nothing would be seen moving in them.
+The tiles' surface includes the trees, so each vertex takes the lowest post
+within ±2 cells, at most 4 m under their median. Bridges take the median.
+Tunnels are left out.
 
 Data © OpenStreetMap contributors, ODbL. Needs pyproj.
 """
@@ -90,7 +79,6 @@ def fetch(cache: Path, bbox: tuple[float, float, float, float]) -> tuple[dict, d
 
 
 class Tiles:
-    """The LiDAR surface grids, decoded on demand."""
 
     def __init__(self, index: dict):
         self.index = index
@@ -183,7 +171,7 @@ def bake(roads: dict, metrobus: dict) -> None:
             node_ids, coords = node_ids[::-1], coords[::-1]
         bridge = bool(flags & FLAGS["bridge"])
 
-        # Split at junctions (nodes other ways touch) and at the grid's edge.
+        # Split at junctions and at the grid's edge.
         run_ids: list = []
         run_pts: list = []
 
@@ -197,7 +185,7 @@ def bake(roads: dict, metrobus: dict) -> None:
             if not inside(x, y):
                 if run_pts:
                     cut += 1
-                    # close the run on a node of its own: nothing continues outside
+                # Close the run on a node of its own.
                     run_ids[-1] = ("cut", el["id"], i)
                 flush()
                 continue
@@ -212,7 +200,6 @@ def bake(roads: dict, metrobus: dict) -> None:
                 run_ids, run_pts = [nid], [(x, y, z)]
         flush()
 
-    # Compact node ids and drop degenerate edges.
     node_index: dict = {}
     def nid_of(key):
         if key not in node_index:

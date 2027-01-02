@@ -11,21 +11,12 @@ import { viewerPlace } from "./roam";
 import { cx } from "../cx";
 import { formatMetres } from "./geojson";
 
-/** Stations in index.json; shown before the client has fetched it. */
+/** Until index.json loads. */
 const DEFAULT_STATION_COUNT = 50;
 
 /**
- * Instrument readout in the top-right corner.
- *
- * The three fixed lines are the facts and render on the server. The live
- * lines below them — active station with its projected coordinates, tiles
- * streamed so far, and the traffic on the streets with its source — update
- * from the store and are hidden from assistive tech, where a counter ticking
- * over on every scroll would only be noise, and below `sm`, where six lines
- * of readout would reach the hero's own text. With `still` (StaticCity on the
- * stage) the stream line says so instead of counting tiles. The traffic is simulated over
- * OpenStreetMap's streets and the line says so; the city is measured, the
- * flow is not.
+ * The live lines are hidden from assistive tech: a counter on every scroll is
+ * noise.
  */
 const figure = (n: number): string => n.toLocaleString("en-US");
 export const Hud = ({
@@ -33,14 +24,8 @@ export const Hud = ({
   still = false,
   className,
 }: {
-  /** The fixed lines at the top: the facts the consumer wants read first. */
   lines: readonly string[];
   still?: boolean;
-  /**
-   * Added after the readout's own classes. The page uses it to pin the
-   * readout to the top of the hero on narrow screens (`max-lg:absolute`),
-   * where it would otherwise sit over the text that scrolls under it.
-   */
   className?: string;
 }) => {
   const station = useStation();
@@ -50,7 +35,6 @@ export const Hud = ({
   const viewer = useViewer();
 
   const count = path?.stations.length ?? DEFAULT_STATION_COUNT;
-  // The station's own place or, with the viewer in hand, the camera's.
   const coords = !path
     ? null
     : viewer.active

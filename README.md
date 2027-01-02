@@ -5,30 +5,18 @@ wireframe city in the browser, for [alberthiggs.com](https://alberthiggs.com).
 
 ![The wireframe viewer at station 00: the Ángel de la Independencia ahead, the towers of Reforma closing the view, simulated traffic on the streets](docs/viewer.webp)
 
-_The viewer at station 00, over the avenue: the Ángel mid-frame, the towers of
-Reforma behind it, the traffic on the streets, and the controls to orbit, tilt
-and zoom._
+Open footprints for Mexico City rarely carry a height: along Reforma, 7% of the
+buildings have one or a floor count. This repository measures them from INEGI's
+public 1.5 m LiDAR, packs them into tiles (12,414 buildings in 3.9 MB) and ships
+the viewer that draws them.
 
-Building footprints for Mexico City are easy to come by. Their **heights** are
-not: along Reforma only **7%** of buildings carry a height or even a floor
-count, and barely **0.7%** an explicit height. This repository measures them
-instead, from INEGI's public 1.5 m LiDAR, packs the result into streaming tiles
-(**12,414 buildings in 3.9 MB**) and ships the viewer that flies them.
-
-Three things live here, and they meet in `data/city/`:
-
-- **The pipeline** (Python, [`cdmx_lidar/`](cdmx_lidar/)) cross-references open
-  building footprints against INEGI's elevation models, recovers a measured
-  height for **99.5%** of the buildings along the corridor, and writes the
-  tiles.
+- **The pipeline** (Python, [`cdmx_lidar/`](cdmx_lidar/)) crosses open building
+  footprints with INEGI's elevation models and writes the tiles.
 - **The data** ([`data/city/`](data/city/)): 77 tiles of ~50 KB, the index, the
-  corridor's streets for the traffic, and still pictures for browsers that
-  cannot draw. Committed, and shipped inside the package.
+  streets and the stills. Committed, and shipped inside the package.
 - **The viewer** (TypeScript, [`src/`](src/)), the npm package
-  `@alberthiggs/ciudad-viewer`: the wireframe engine driven by scroll, its React
-  bindings, the HUD and the landmark labels, the Ángel, the Diana and the
-  Castillo de Chapultepec in wire, façades on the avenue's buildings,
-  simulated traffic, and a frame with orbit, tilt and zoom controls.
+  `@alberthiggs/ciudad-viewer`: the engine, its React bindings, the landmarks,
+  the simulated traffic and the camera controls.
 
 ## Layout
 
@@ -43,17 +31,7 @@ Three things live here, and they meet in `data/city/`:
 
 ## Quick start
 
-**Use the viewer in a page.** The package is consumed from a git tag of this
-repository and builds itself on install:
-
-```json
-"dependencies": {
-  "@alberthiggs/ciudad-viewer": "github:alberto-moreno-sa/cdmx-lidar#v0.8.0"
-}
-```
-
-Serve the package's `data/city/` at `/data/city`, mount the stage, and let
-scroll drive it: see [The viewer](#the-viewer).
+**Use the viewer in a page:** see [The viewer](#the-viewer).
 
 **Rebuild the data.** Python 3.10 or newer:
 
@@ -62,8 +40,6 @@ pip install -r requirements.txt
 python build.py                      # Reforma–Chapultepec, into data/city/
 python preview.py --out preview.png  # a look at the tiles without a browser
 ```
-
-See [The pipeline](#the-pipeline) for what runs, and what to expect.
 
 ## The pipeline
 
@@ -75,29 +51,22 @@ INEGI 1.5 m terrain model  ─┼─► measure each footprint ─► tiles + fl
 Overture building footprints┘
 ```
 
-1. **Discover and download the elevation models.** INEGI's download portal is an
-   interactive map with no documented API, but its own JavaScript talks to three
-   endpoints. `cdmx_lidar.inegi` uses them to find the 1:10 000 sheets covering a
-   bounding box and fetch both the _superficie_ (first return: buildings and
-   canopy) and _terreno_ (bare earth) rasters.
+1. **Elevation models.** `cdmx_lidar.inegi` finds the 1:10 000 sheets that cover
+   the area, through the endpoints INEGI's download page uses, and fetches the
+   _superficie_ (buildings and canopy) and _terreno_ (bare earth) rasters.
 
-2. **Pull the footprints without downloading the planet.** Overture's buildings
-   theme is ~512 Parquet parts of half a gigabyte each. `cdmx_lidar.overture`
-   reads only the Parquet footers: each row group carries bbox statistics, so a
-   few hundred range requests narrow 65,000 row groups down to the two or three
-   that intersect the area.
+2. **Footprints.** Overture's buildings are ~512 Parquet parts of half a gigabyte.
+   `cdmx_lidar.overture` reads only the footers, and their bbox statistics narrow
+   65,000 row groups down to the two or three in the area.
 
-3. **Measure.** For each footprint, rasterise it onto the 1.5 m grid, take the
-   85th percentile of the surface model inside it, and subtract the median
-   terrain underneath. The percentile matters: a maximum latches onto antennas
-   and lift housings, a median sits halfway down a pitched roof.
+3. **Heights.** The 85th percentile of the surface inside each footprint, minus
+   the median terrain under it. A maximum would pick up antennas and lift
+   housings; a median sits halfway down a pitched roof.
 
-4. **Pack.** Tiles carry a ground+canopy height grid (the surface model with
-   building roofs punched out and replaced by terrain, so parks read as parks)
-   plus the buildings whose centroid falls inside, quantised to 16 bits and
-   gzipped.
+4. **Tiles.** A ground and canopy height grid, with the roofs replaced by terrain,
+   plus the buildings whose centroid falls inside. 16 bits, gzipped.
 
-### Does it work?
+### Results
 
 Measured heights against published figures for buildings on Reforma:
 
@@ -111,59 +80,43 @@ Measured heights against published figures for buildings on Reforma:
 | Torre Diana                 | 156.6 m  | 158 m          |
 | InterContinental Presidente | 117.4 m  | ~120 m         |
 
-Against the 85 buildings for which Overture _did_ carry a height, the median
-difference is **+0.8 m** with a mean absolute error of 7.1 m.
-
-The rest of the distribution is what you would expect of the neighbourhood:
-56% of buildings between 2 and 5 floors, 28% between 5 and 10.
+99.5% of the buildings get a height. Against the 85 for which Overture has one,
+the median difference is +0.8 m and the mean absolute error 7.1 m.
 
 ### Known limits
 
-- **Fragmentary footprints pick up a neighbour's roof.** A tiny footprint next to
-  a tower measures as a needle. Buildings over 6 on height/√area with a footprint
-  under 500 m² are dropped: 45 of 12,459 here. Real towers run 2.3–5.1, so none
-  is affected.
-- **~278 buildings measure at roughly zero.** Car parks, demolished lots and
-  footprints that no longer match the ground. They are kept; filter on height if
-  you do not want them.
-- **Heights are to the roof deck, not the architectural spire.** Torre Reforma
-  measures 236 m rather than its 246 m tip.
-- **Coverage is only where INEGI flew at 1.5 m.** `sheets_covering` returns
-  nothing for areas that only have the 5 m product.
+- **Tiny footprints next to a tower pick up its roof.** Those over 6 on
+  height/√area and under 500 m² are dropped: 45 of 12,459. Real towers run
+  2.3–5.1.
+- **~278 buildings measure roughly zero**: car parks, demolished lots, outdated
+  footprints. They are kept.
+- **Heights are to the roof deck, not the spire.** Torre Reforma measures 236 m,
+  not 246 m.
+- **Only where INEGI flew at 1.5 m.** `sheets_covering` returns nothing elsewhere.
 
 ### Running it
 
 ```bash
 pip install -r requirements.txt
 
-# Defaults to Reforma–Chapultepec, written to data/city/, where the viewer
-# package ships the tiles from.
+# Reforma–Chapultepec, into data/city/
 python build.py
 
 # Anywhere else INEGI has flown at 1.5 m:
 python build.py --bbox -99.145 19.425 -99.125 19.442 --out centro
 ```
 
-Downloads are cached under `--work`, so re-running only redoes the cheap steps.
-Expect ~350 MB of rasters for a four-sheet area.
+Downloads are cached under `--work`: ~350 MB for a four-sheet area.
 
-Output is a directory of `t_<x>_<y>.bin` tiles plus an `index.json` holding the
-tile grid, the attribution string and a camera flight path derived from the
-principal axis of the tall buildings; on Reforma, that is the avenue itself.
-The builder only writes tiles and the index, so `roads.bin` and the stills in
-the same directory survive a rebuild.
-
-Tiles are byte-reproducible: gzip's timestamp field is zeroed, so an unchanged
-area rebuilds to identical files.
+The output is one `t_<x>_<y>.bin` per tile and an `index.json`. `roads.bin` and the
+stills in the same directory are left alone. An unchanged area rebuilds to
+identical files.
 
 To check the output without a browser:
 
 ```bash
 python preview.py --out preview.png   # reads data/city/ unless --tiles says otherwise
 ```
-
-That reads the tiles back through the documented format, so it exercises the
-decode path as well as the geometry.
 
 ### The tile format
 
@@ -180,13 +133,11 @@ at the top of [`cdmx_lidar/tiles.py`](cdmx_lidar/tiles.py) and
 
 ### Install
 
-The package is consumed from a git tag of this repository; it builds itself on
-install (`prepare` runs `tsup`), and only `dist/`, `data/` and this README end
-up in `node_modules`.
+From a git tag of this repository; it builds itself on install.
 
 ```json
 "dependencies": {
-  "@alberthiggs/ciudad-viewer": "github:alberto-moreno-sa/cdmx-lidar#v0.8.0"
+  "@alberthiggs/ciudad-viewer": "github:alberto-moreno-sa/cdmx-lidar#v0.9.0"
 }
 ```
 
@@ -258,12 +209,15 @@ export function Page() {
 }
 ```
 
-The camera flies 50 stations down the avenue, 1.8 km from north-east of the
-Ángel to the Castillo de Chapultepec, as the page scrolls. The last sixth of the way leaves the line and comes down to the Castillo, over the corner of its terrace (`FINALE` in `src/wire/avenue.ts`). Where the copy stands on the left, put an empty element with `VEIL_COLUMN_ID` in the veil, as wide as that column and its margin: the camera then looks into what the column leaves, at any width (`stageView`), and the canvas only spans what the column leaves, so what the copy hides is not drawn (`coveredWidth`). `useVeilHole(ref, enabled)` cuts the element under `ref` out of the veil while it is on screen and hands the camera to the viewer (`ciudadStore.activateViewer()`), which is how a frame in the middle of a page shows the live city (see [Moving over the city](#moving-over-the-city)). A window that should leave the camera with the scroll passes a third argument, `useVeilHole(ref, true, { x, y, zoom, span })`: where in the window the camera's axis falls, at what scale and how much has to fit across it, so a small window still frames what the flight looks at (`windowView`). `ciudadStore.setFocus(0–1)` dims the wire while something else has the page's attention (`cityDim`).
+The camera flies 50 stations down the avenue, 1.8 km from north-east of the Ángel to the Castillo de Chapultepec, as the page scrolls. The last sixth leaves the line and comes down to the Castillo (`FINALE` in `src/wire/avenue.ts`).
+
+- `VEIL_COLUMN_ID`: put an empty element with this id in the veil, as wide as the column of copy. The camera frames what the column leaves, and nothing is drawn under it.
+- `useVeilHole(ref, enabled)` cuts the element under `ref` out of the veil and hands the camera to the viewer, for a frame that shows the live city. A third argument, `{ x, y, zoom, span }`, leaves the camera with the scroll and sets how it frames the window.
+- `ciudadStore.setFocus(0–1)` dims the city.
 
 ### Moving over the city
 
-`useViewerGestures(ref, { enabled, roam, area })` gives the element under `ref` the hands: it turns, moves and zooms the camera, which leaves the avenue and goes anywhere the tiles reach.
+`useViewerGestures(ref, { enabled, roam, area })` lets the element under `ref` move the camera anywhere the tiles reach.
 
 | With     | Turns                           | Moves                               | Zooms                         |
 | -------- | ------------------------------- | ----------------------------------- | ----------------------------- |
@@ -272,18 +226,15 @@ The camera flies 50 stations down the avenue, 1.8 km from north-east of the
 | touch    | one finger, or two that twist   | two fingers                         | two fingers apart or together |
 | keys     | ← → and Q E, Shift ↑ ↓ to tilt  | ↑ ↓ and W A S D                     | + −                           |
 
-With `roam`, for a viewer that is the whole page, the wheel and the keys are the camera's wherever the pointer or the focus is. Without it, for a frame inside a page that scrolls, a thumb going up or down still scrolls, and the wheel has two owners: the page keeps it while the frame only passes under a resting cursor, and the city takes it once the cursor has been brought to the frame, until it leaves (a mouse's wheel, once the frame has been pressed; `src/wire/claim.ts`). The keys work while the frame has the focus. When controls lie over that frame, `area` is a ref to the element that holds the two, so the wheel and the keys also work on them. Give the element `touch-action: none` in the first case and `pan-y` in the second, and make it focusable.
+With `roam`, for a viewer that is the whole page, the wheel and the keys always move the camera. Give the element `touch-action: none`.
 
-For buttons, `nudge(viewer, what, path)` is one step (`forward`, `slideLeft`, `up`, `in`…), and `holdNudge(what)` / `releaseNudge(what)` keep the camera going for as long as one is held. Moving takes the playhead with it, so a scrubber stays at the nearest point of the flight; `returnTo(t)` is the way back to the avenue, and `viewerBearing(viewer, path)` turns a compass. Whatever is laid over the viewer and marked with the `KEEP_CLEAR_ATTR` attribute is kept free of the towers' labels.
+Without it, for a frame inside a page that scrolls, a thumb going up or down still scrolls. The wheel moves the city once the cursor has been brought to the frame, until it leaves (a mouse's wheel, once the frame has been pressed; `src/wire/claim.ts`), and the keys work while the frame has the focus. `area` is a ref to the element that holds the frame and its controls. Give the element `touch-action: pan-y` and make it focusable.
+
+For buttons: `nudge(viewer, what, path)` is one step (`forward`, `slideLeft`, `up`, `in`…), `holdNudge(what)` and `releaseNudge(what)` keep going while one is held, `returnTo(t)` goes back to the avenue and `viewerBearing(viewer, path)` turns a compass. The towers' labels stay clear of whatever carries `KEEP_CLEAR_ATTR`.
 
 ### Fetching ahead
 
-The canvas chunk arrives late (it is lazy, and it carries three.js), and it is
-the canvas that asks for `index.json` and the streets in `roads.bin`: left to
-it, the first buildings and the traffic start half a second after the HTML. To
-have both files on their way with the HTML, write `cityPreloadScript()` inline
-into the document's `<head>`, right after `<meta charset>` and before the
-stylesheet, with the page's CSP nonce:
+`cityPreloadScript()` returns an inline script that starts fetching `index.json` and `roads.bin` before the canvas chunk arrives. Write it right after `<meta charset>`, before any stylesheet, with the page's CSP nonce:
 
 ```html
 <head>
@@ -295,26 +246,13 @@ stylesheet, with the page's CSP nonce:
 </head>
 ```
 
-The script starts the two `fetch()` calls at low priority and leaves the
-promises where the canvas picks them up when it mounts; a page without it
-loses nothing but the head start. It replaces `<link rel="preload"
-as="fetch">`, which WebKit never matches to a `fetch()`: Safari downloaded
-both files twice. Call it after `setCityDataBase` if the data is hosted
-elsewhere.
+It is optional. Call it after `setCityDataBase` if the data is hosted elsewhere.
 
-Place it before any stylesheet, since an inline script waits for every
-stylesheet above it. React 19 renders a stylesheet ahead of every other child
-of `<head>`, so a React page cannot put the script there from a component:
-write the tag into the HTML outside React, at the server, as alberthiggs.com
-does with Cloudflare's `HTMLRewriter`.
+React 19 puts stylesheets first in `<head>`, so a React page has to write the script at the server, outside React; alberthiggs.com uses Cloudflare's `HTMLRewriter`. `<link rel="preload" as="fetch">` is no substitute: Safari downloads both files twice.
 
 ### Fallbacks
 
-`useWebGL` probes for hardware WebGL 2 once. Without it, or without
-`DecompressionStream`, with a lost context, or with `prefers-reduced-motion`
-set, `StaticCity` shows the stills from `data/city/` (landscape in three widths,
-portrait in two) and the HUD keeps its text. Everything the page says is in the
-HTML, so a browser with no JavaScript still gets the facts.
+`useWebGL` looks for hardware WebGL 2. Without it, without `DecompressionStream`, with a lost context or with `prefers-reduced-motion`, `StaticCity` shows the stills from `data/city/` and the HUD keeps its text.
 
 ### Where the data lives
 
@@ -329,15 +267,15 @@ A cross-origin host needs CORS on the files and the host in the page's `connect-
 
 #### `data/city/`
 
-| File                             | What                                                                                                                                                                                                                               |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `index.json`                     | the tile grid (`nx × ny`, origin, tile and grid sizes), the byte size and building count of each tile, and the flight's ground level (the 50-station line itself is built in `src/wire/avenue.ts`, down the avenue from the Ángel) |
-| `t_{x}_{y}.bin` (77 files)       | one tile: a JSON header, then a gzip stream with the ground + canopy height grid and every footprint ring; ~50 KB each, decoded by `tileLoader.ts`                                                                                 |
-| `roads.bin`                      | the corridor's streets from OpenStreetMap as a graph of edges on the LiDAR ground, for the simulated traffic; same wire layout as the tiles, written by `bake-roads.py`                                                            |
-| `still-{1000,1600,2400}.webp`    | the live stage at station 00 (over the avenue, the Ángel mid-frame), landscape, for browsers without hardware WebGL 2 or with reduced motion (`StaticCity`)                                                                        |
-| `still-portrait-{720,1080}.webp` | the same view framed for a phone                                                                                                                                                                                                   |
+| File                             | What                                                                                                                                                                              |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `index.json`                     | the tile grid (`nx × ny`, origin, tile and grid sizes), the byte size and building count of each tile, and the flight's ground level (the line itself is in `src/wire/avenue.ts`) |
+| `t_{x}_{y}.bin` (77 files)       | one tile: a JSON header, then a gzip stream with the ground + canopy height grid and every footprint ring; ~50 KB each, decoded by `tileLoader.ts`                                |
+| `roads.bin`                      | the corridor's streets from OpenStreetMap as a graph of edges on the LiDAR ground, for the simulated traffic; same wire layout as the tiles, written by `bake-roads.py`           |
+| `still-{1000,1600,2400}.webp`    | the live stage at station 00 (over the avenue, the Ángel mid-frame), landscape, for browsers without hardware WebGL 2 or with reduced motion (`StaticCity`)                       |
+| `still-portrait-{720,1080}.webp` | the same view framed for a phone                                                                                                                                                  |
 
-The tiles and `index.json` are what `build.py` writes here by default (see [Running it](#running-it)); a rebuild leaves `roads.bin` and the stills alone, and an unchanged area comes back byte for byte. `index.json` also carries the pipeline's own flight line and attribution string; the viewer takes only the ground level from it and builds its own line down the avenue.
+The viewer takes only the ground level from `index.json` and builds its own flight line.
 
 #### Regenerating `roads.bin`
 
@@ -346,7 +284,7 @@ python3 scripts/bake-roads.py --fetch /tmp/osm   # downloads the OSM ways inside
 python3 scripts/bake-roads.py roads.json metrobus.json   # from Overpass JSON already on disk
 ```
 
-It reads the tiles in `data/city/` for the ground and writes `data/city/roads.bin`; `pyproj` comes with `requirements.txt`.
+It takes the ground from the tiles in `data/city/`.
 
 #### Regenerating the stills
 
@@ -382,11 +320,8 @@ cwebp -q 82 -resize 720 0 portrait.png -o still-portrait-720.webp
 
 ### The pipeline
 
-Python 3.10 or newer; `pip install -r requirements.txt` brings numpy, pillow,
-pyarrow, shapely and pyproj. There is no test suite on this side: the check is
-`python preview.py`, which reads the tiles back through the documented format
-and draws them, and the byte-reproducible output, which turns `git diff` into
-the regression test after a rebuild.
+Python 3.10 or newer. There is no test suite: check with `python preview.py` and
+with `git diff` after a rebuild, since the output is byte-reproducible.
 
 ### The viewer
 

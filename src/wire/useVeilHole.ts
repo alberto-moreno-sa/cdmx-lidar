@@ -3,48 +3,23 @@ import { ciudadStore } from "./ciudadStore";
 import { LABELS_ID } from "./landmarks";
 import { holePolygon, type WindowView } from "./viewer";
 
-/** The id CiudadHero gives the stage veil, so a frame can open it. */
 export const VEIL_ID = "ciudad-veil";
 
-/**
- * The id of the solid layer over the veil. On wide screens the veil only
- * covers the copy's column and leaves the city clear on the right; while a
- * frame is on screen this layer darkens everything around it instead, so the
- * frame reads as the one window onto the city.
- */
+/** Darkens everything around the frame. */
 export const VEIL_SOLID_ID = "ciudad-veil-solid";
 
-/**
- * The id of an empty element inside the veil as wide as the copy's column and
- * its margin — the part of the veil that stays opaque — and of no width where
- * the copy runs over the city. The canvas reads it to look at the clear part
- * of the screen (viewer.ts: stageView).
- */
+/** As wide as the copy's column; `stageView` reads it. */
 export const VEIL_COLUMN_ID = "ciudad-veil-column";
 
 /**
- * How much of the viewport the frame has to fill for the surroundings to go
- * fully dark; below that the darkness scales with it, so scrolling into the
- * station is a fade, not a cut.
+ * Share of the viewport the frame fills when its surroundings go fully dark.
  */
 const SOLID_AT = 0.45;
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 /**
- * Opens the stage veil over `ref` while it is on screen.
- *
- * The veil is a fixed layer; the frame scrolls. While the frame is on screen
- * its viewport rectangle is cut out of the veil and of the solid layer every
- * animation frame with a `clip-path` (`holePolygon`), and the solid layer
- * fades in with how much of the frame shows, so inside it the city is seen
- * as the canvas draws it and around it everything is dark. One rectangle
- * read and two style writes a frame, and only while the frame shows: off
- * screen the loop stops and both cuts go, until a scroll or a resize brings
- * them back.
- *
- * With `view` the window leaves the camera with the scroll and only says how
- * the view should sit in it (`windowView`). It must keep its identity between
+ * Only runs while the frame is on screen. `view` must be stable between
  * renders.
  */
 export const useVeilHole = (
@@ -102,8 +77,7 @@ export const useVeilHole = (
         );
       }
       open = true;
-      // Keep following while on screen: the reveal transition moves the
-      // frame without a scroll event.
+      // The reveal transition moves the frame without a scroll event.
       raf = requestAnimationFrame(update);
     };
     const schedule = () => {

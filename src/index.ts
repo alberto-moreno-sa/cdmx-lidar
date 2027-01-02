@@ -1,15 +1,7 @@
 /**
- * @alberthiggs/ciudad-viewer — the measured city.
- *
- * The viewer half of the cdmx-lidar repository: the tiles it streams are
- * written by the Python pipeline in `cdmx_lidar/` and shipped in `data/city/`.
- *
- * This entry has no three.js in it: the store, the hooks, the HUD and the
- * labels, the still picture and the pure maths a page needs around the
- * stage. The stage itself is `@alberthiggs/ciudad-viewer/canvas`, meant for
- * `lazy(() => import(...))`.
+ * No three.js in this entry: the stage is `@alberthiggs/ciudad-viewer/canvas`.
  */
-export { setCityDataBase, getCityDataBase, cityDataUrl } from "./data";
+export { setCityDataBase, cityDataUrl } from "./data";
 export { cityPreloadScript } from "./preload";
 export { useWebGL } from "./hooks/useWebGL";
 export { usePrefersReducedMotion } from "./hooks/usePrefersReducedMotion";
@@ -47,7 +39,6 @@ export {
   CAMERA,
   HOLD_DRIFT,
   flightProgress,
-  scrollProgress,
   stationAt,
   stationIndex,
   alongPath,
@@ -73,9 +64,7 @@ export {
   clampPitch,
   orbitPose,
   advancePlayhead,
-  pinchZoom,
   playheadLabel,
-  zoomLabel,
   holePolygon,
 } from "./wire/viewer";
 export type { ViewerState, WindowView } from "./wire/viewer";
@@ -115,8 +104,6 @@ export {
 } from "./wire/landmarks";
 export type { Landmark, LandmarkDef } from "./wire/landmarks";
 export {
-  ANGEL_TOP,
-  DIANA_TOP,
   angelSegments,
   dianaSegments,
   monumentSegments,
@@ -128,7 +115,7 @@ export {
   formatMetres,
 } from "./wire/geojson";
 export type { HeroPoint, HeroPointProperties } from "./wire/geojson";
-export { fetchTile, tileUrl, tileKey } from "./wire/tileLoader";
+export { fetchTile, tileUrl } from "./wire/tileLoader";
 export type {
   ParsedTile,
   Building,

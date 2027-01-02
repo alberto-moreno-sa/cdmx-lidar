@@ -1,27 +1,11 @@
-/**
- * wire/facades.ts — Floors and fronts for the buildings on the avenue.
- *
- * The tiles give a building its footprint and its height; everywhere but on
- * Paseo de la Reforma that is all the wire draws. Along the avenue, which
- * the page flies, each one also gets its storeys and its bays, dealt from
- * those same two measurements: the published number of floors where a tower
- * has one, otherwise the measured height over a usual storey. Two towers are
- * known by their structure and wear it: Torre BBVA its chevrons in modules
- * of three floors, Torre Mayor its braced diamonds.
- *
- * The lines are fine, so each knows how far it carries (`reach`, metres from
- * the camera): a floor shows only near the lens, every fourth floor and the
- * structure from farther off, and the skyline at the end of the avenue stays
- * what it was. They are drawn on the faces that look at the camera, over a
- * depth mask (`mask`) made of the same buildings.
- */
+/** Storeys and bays for the buildings along the avenue. */
 import { REFORMA_AXIS, avenueDirection, distanceToAvenue } from "./avenue";
 import { MONUMENTS, ringCentroid } from "./landmarks";
 import type { Building, ParsedTile } from "./tileLoader";
 import { buildingSolids } from "./volumes";
 import { WIRE_ACCENT, WIRE_DIM, type Rgb } from "./wireframe";
 
-/** Published floors, by the name the tiles carry (Wikipedia's list of the city's tallest). */
+/** From Wikipedia's list of the city's tallest buildings. */
 export const FLOORS: Readonly<Record<string, number>> = {
   "Torre Reforma": 57,
   "Chapultepec Uno": 58,
@@ -34,41 +18,41 @@ export const FLOORS: Readonly<Record<string, number>> = {
   "Torre Libertad": 32,
 };
 
-/** The stretch that gets fronts, metres either side of the axis and along it from the Ángel, south-west positive. */
+/** metres */
 export const AVENUE_SIDE = 170;
 export const AVENUE_FROM = -700;
 export const AVENUE_TO = 1100;
-/** Under this a building is all ground floor from the air. */
+/** metres */
 const MIN_HEIGHT = 9;
-/** A usual storey, office and house, metres; towers are offices. */
+/** metres */
 const STOREY = 3.9;
 const STOREY_LOW = 3.3;
 const TOWER = 40;
-/** Bays, metres. */
+/** metres */
 const BAY = 4.5;
-/** Every so many floors one line carries farther. */
+/** Every fourth floor is visible from farther away. */
 const MAJOR = 4;
-/** How far from the camera each class of line is drawn, metres. */
+/** Metres from the camera at which each kind of line disappears. */
 export const REACH = { minor: 620, major: 1500, structure: 1900 } as const;
 
 export interface FacadeBuffers {
-  /** [x,y,z] per vertex, two vertices per segment */
+  /** xyz per vertex, two vertices per segment */
   positions: Float32Array;
-  /** [r,g,b] per vertex */
+  /** rgb per vertex */
   colors: Float32Array;
-  /** metres from the camera at which the segment is gone, per vertex */
+  /** metres, per vertex */
   reach: Float32Array;
-  /** triangles of the same buildings, to hide the far sides */
+  /** hides the far sides */
   mask: { positions: Float32Array; index: Uint32Array };
   segments: number;
 }
 
-/** Storeys of a building: published, or its height over a usual one. */
+/** The published count, or an estimate from the height. */
 export const storeys = (b: { t?: string | null; h: number }): number =>
   (b.t && FLOORS[b.t]) ||
   Math.max(2, Math.round(b.h / (b.h > TOWER ? STOREY : STOREY_LOW)));
 
-/** Does this building front the avenue? `x`, `y`: its centroid, projected metres. */
+/** Centroid, in projected metres. */
 export const onAvenue = (x: number, y: number): boolean => {
   if (distanceToAvenue(x, y) > AVENUE_SIDE) return false;
   const angel = MONUMENTS[0] ?? {
@@ -80,7 +64,6 @@ export const onAvenue = (x: number, y: number): boolean => {
   return along >= AVENUE_FROM && along <= AVENUE_TO;
 };
 
-/** The buildings of a tile that get a front. */
 export const avenueBuildings = (tile: ParsedTile): Building[] =>
   tile.buildings.filter((b) => {
     if (b.h < MIN_HEIGHT) return false;
@@ -101,7 +84,6 @@ const MINOR_TINT: Rgb = [
 const MAJOR_TINT = mix(0.4);
 const STRUCTURE_TINT = mix(0.85);
 
-/** A footprint unrolled: points by metres round it, so a pattern turns the corners. */
 class Perimeter {
   readonly length: number;
   private readonly starts: number[] = [];
@@ -146,7 +128,6 @@ type Put = (
   reach: number,
 ) => void;
 
-/** A diagonal over the unrolled footprint, bent where the footprint bends. */
 const slant = (
   put: Put,
   round: Perimeter,
@@ -168,7 +149,6 @@ const slant = (
   }
 };
 
-/** Torre BBVA: chevrons all round, three floors tall. */
 const chevrons = (
   put: Put,
   round: Perimeter,
@@ -189,7 +169,6 @@ const chevrons = (
   }
 };
 
-/** Torre Mayor: braced diamonds, twelve floors tall. */
 const diamonds = (
   put: Put,
   round: Perimeter,
@@ -218,7 +197,7 @@ const STRUCTURES: Readonly<Record<string, typeof chevrons>> = {
   "Torre Mayor": diamonds,
 };
 
-/** Fronts for the tile's buildings on the avenue, tile-local like its wire; null when it has none. */
+/** Null when no building of the tile fronts the avenue. */
 export const facadeDetail = (
   tile: ParsedTile,
   groundRef: number,

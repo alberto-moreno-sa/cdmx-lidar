@@ -42,7 +42,6 @@ const tile = (buildings: ParsedTile["buildings"]): ParsedTile => ({
   buildings,
 });
 
-/** Corner `k` of triangle `t`, unpacked. */
 const corner = (out: VolumeBuffers, t: number, k: number) => {
   const v = out.index[t * 3 + k];
   return {
@@ -75,18 +74,15 @@ describe("buildingVolumes", () => {
   });
 
   it("fades from the base to a roofline that brightens with height", () => {
-    // first wall triangle of the low box: base, base, knee
     expect(corner(out, 0, 0).alpha).toBeCloseTo(BASE_ALPHA, 2);
     expect(corner(out, 0, 1).alpha).toBeCloseTo(BASE_ALPHA, 2);
     const knee = corner(out, 0, 2);
     expect(knee.alpha).toBeGreaterThan(BASE_ALPHA);
     expect(Math.abs(knee.z - 6 * KNEE)).toBeLessThanOrEqual(UNIT / 2);
-    // the upper band of that edge ends at the roofline, brighter still
     const roofline = corner(out, 2, 2);
     expect(roofline.z).toBeCloseTo(6, 6);
     expect(roofline.alpha).toBeGreaterThan(knee.alpha);
     expect(roofline.alpha).toBeLessThan(TOP_ALPHA_LOW + 0.1);
-    // the tall box's roof reaches the top of the ramp, at its measured height
     const roof = corner(out, 18 + 16, 0);
     expect(roof.alpha).toBeCloseTo(Math.min(1, TOP_ALPHA_HIGH * ROOF_GAIN), 2);
     expect(roof.z).toBeCloseTo(240, 6);

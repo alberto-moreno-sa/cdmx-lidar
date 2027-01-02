@@ -69,7 +69,7 @@ describe("generateSampleTile", () => {
         const y = b.ring[i * 2 + 1];
         expect(x).toBeGreaterThanOrEqual(0);
         expect(x).toBeLessThanOrEqual(500);
-        // Real tiles store y as a negative distance south of the north edge.
+        // y is a negative distance south of the north edge.
         expect(y).toBeLessThanOrEqual(0);
         expect(y).toBeGreaterThanOrEqual(-500);
       }

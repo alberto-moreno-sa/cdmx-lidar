@@ -1,20 +1,7 @@
 /**
- * wire/useViewerGestures.ts — The hand on the viewer: mouse, trackpad, touch
- * and keys.
- *
- * On a computer a drag turns the camera, two fingers on the trackpad move over
- * the city, and a pinch or the wheel zooms where the cursor is; Shift or the
- * right button makes a drag move, Option makes two fingers turn. On a touch
- * screen one finger turns, and two move, zoom and twist at once. The maths is
- * roam.ts's; this only reads the events, and writes the store.
- *
- * `roam` is for a page that is nothing but the viewer: its wheel, its keys and
- * both ways of a finger belong to the camera, wherever on the page they
- * happen. Without it, in a frame on a page that scrolls, a thumb still
- * scrolls, the page keeps the wheel until the cursor is brought to the frame
- * (claim.ts), and the keys only work with the focus in it. Controls laid over
- * such a frame would take the wheel and the keys with them: `area` is the
- * element that holds both.
+ * With `roam` the viewer is the whole page and takes every input. Otherwise the
+ * page keeps the wheel until claim.ts hands it over, and the keys need the
+ * focus inside `area`, the element that holds the frame and its controls.
  */
 import { useEffect, type RefObject } from "react";
 import { ciudadStore } from "./ciudadStore";
@@ -32,10 +19,10 @@ import {
 import { ORBIT } from "./viewer";
 import { isNotched, pinchFactor, wheelFactor, wheelPixels } from "./wheel";
 
-/** A wheel event this long after the last starts a new gesture: a trackpad's glide is one with it. */
+/** Longer than the gaps in a trackpad's glide. */
 const GESTURE_GAP_MS = 250;
 
-/** Safari's own pinch and twist on a trackpad. */
+/** Safari only. */
 interface SafariGesture extends UIEvent {
   readonly scale: number;
   readonly rotation: number;
@@ -48,7 +35,7 @@ interface Point {
   y: number;
 }
 
-/** The key is for what has the focus: a field to write in, or a slider and its arrows. */
+/** Fields, and sliders with their arrows, keep the key. */
 const isTaken = ({ target, key }: KeyboardEvent): boolean =>
   target instanceof HTMLElement &&
   (target.isContentEditable ||
@@ -72,14 +59,10 @@ export const useViewerGestures = (
     if (!enabled || !el) return;
     const controller = new AbortController();
     const { signal } = controller;
-    /** Where the wheel, the trackpad and the keys are listened to. */
     const wide: HTMLElement | Window = roam ? window : (area?.current ?? el);
-    // The page would zoom, scroll or go back a page with these: they have to
-    // be cancelled, so the listeners cannot be passive (React's are).
+    // Not passive: these have to be cancelled.
     const taking = { signal, passive: false };
 
-    // ── What a gesture does ───────────────────────────────────────────────
-    /** Where on the frame `at` is, as roam.ts aims: the camera's axis falls on the frame's centre. */
     const aimAt = (at: Point): Aim => {
       const f = ciudadStore.getFrame() ?? el.getBoundingClientRect();
       const half = window.innerHeight / 2;
@@ -104,9 +87,7 @@ export const useViewerGestures = (
         ciudadStore.steer(turnCity(ciudadStore.getViewer(), dx, dy));
     };
 
-    // ── Pointers ──────────────────────────────────────────────────────────
     const down = new Map<number, Point>();
-    /** The two fingers' middle, distance and angle. */
     const pair = (): Point & { d: number; a: number } => {
       const [p, q] = [...down.values()];
       return {
@@ -117,7 +98,6 @@ export const useViewerGestures = (
       };
     };
     let last: ReturnType<typeof pair> | null = null;
-    /** The drag that began with Shift or the other button moves the city. */
     let pulling = false;
 
     const onDown = (e: PointerEvent): void => {
@@ -128,20 +108,21 @@ export const useViewerGestures = (
       last = down.size === 2 ? pair() : null;
     };
     const onMove = (e: PointerEvent): void => {
-      // A mouse with nothing pressed is not dragging: a dialog, or the menu
-      // of a Ctrl-click, can keep the release to itself.
+      // The release can be lost to a dialog or a context menu.
       if (e.pointerType === "mouse" && e.buttons === 0)
         down.delete(e.pointerId);
       const prev = down.get(e.pointerId);
       if (!prev) {
-        // A free cursor: tell the canvas where, so it can name the building.
-        if (e.pointerType === "mouse")
+        if (e.pointerType === "mouse") {
+          // Without the scrollbar, like the canvas.
+          const { clientWidth, clientHeight } = document.documentElement;
           ciudadStore.setPointer({
             x: e.clientX,
             y: e.clientY,
-            nx: (e.clientX / window.innerWidth) * 2 - 1,
-            ny: -(e.clientY / window.innerHeight) * 2 + 1,
+            nx: (e.clientX / clientWidth) * 2 - 1,
+            ny: -(e.clientY / clientHeight) * 2 + 1,
           });
+        }
         return;
       }
       ciudadStore.setPointer(null);
@@ -178,37 +159,30 @@ export const useViewerGestures = (
     el.addEventListener("pointercancel", onUp, { signal });
     el.addEventListener(
       "lostpointercapture",
-      // Taking a finger over from a child of the frame is not letting it go.
+      // Not when a child of the frame hands its pointer over.
       (e) => e.target === el && onUp(e),
       { signal },
     );
     el.addEventListener("pointerleave", onLeave, { signal });
-    // The other button drags; its menu would come up at the end of it.
     el.addEventListener("contextmenu", (e) => e.preventDefault(), { signal });
-    // A thumb scrolls the page (`touch-action: pan-y`), but two fingers going
-    // up or down would too, and take the pointers away from the city.
+    // `touch-action: pan-y` would let two fingers scroll the page.
     const onTouch = (e: TouchEvent): void => {
       if (e.touches.length > 1 && e.cancelable) e.preventDefault();
     };
     el.addEventListener("touchstart", onTouch, taking);
     el.addEventListener("touchmove", onTouch, taking);
 
-    /**
-     * Whether the camera is the visitor's. A frame that has scrolled away can
-     * still have the focus, or half of itself under the cursor: by then the
-     * keys and the pinch are the page's again.
-     */
+    /** A frame scrolled away can keep the focus or the cursor. */
     const isOurs = (): boolean => roam || ciudadStore.getViewer().active;
 
-    // ── Wheel and trackpad ────────────────────────────────────────────────
     const claim = createClaim();
     if (wide instanceof HTMLElement) {
       const onHover = (e: PointerEvent): void => {
         if (e.pointerType === "mouse") claim.moved(e.clientX, e.clientY);
       };
       const onGone = (e: PointerEvent): void => {
-        // Letting go of a button that held the pointer, Safari says it left
-        // and came back, without moving.
+        // Safari fires pointerleave when a captured pointer is released, with
+        // the cursor still inside.
         const r = wide.getBoundingClientRect();
         const isInside =
           e.clientX > r.left &&
@@ -217,8 +191,7 @@ export const useViewerGestures = (
           e.clientY < r.bottom;
         if (!isInside) claim.left();
       };
-      // A finger presses too, on a laptop with both: it says nothing of where
-      // the mouse is.
+      // Touch says nothing about where the mouse is.
       const onPress = (e: PointerEvent): void => {
         if (e.pointerType === "mouse") claim.pressed();
       };
@@ -226,14 +199,13 @@ export const useViewerGestures = (
       wide.addEventListener("pointerdown", onPress, { signal });
       wide.addEventListener("pointerleave", onGone, { signal });
     }
-    /** Whether the page keeps this turn of the wheel. */
     const isPages = (e: WheelEvent): boolean => {
       if (roam) return false;
       if (!claim.has(notched)) {
         claim.scrolled();
         return true;
       }
-      // Already scrolling the page: a browser asks only at the start.
+      // The page is already scrolling.
       return !e.cancelable;
     };
     let lastWheel = -Infinity;
@@ -260,15 +232,13 @@ export const useViewerGestures = (
         zoomBy(wheelFactor(e), at);
         return;
       }
-      // The fingers move the city by what a page would have scrolled.
       const { x, y } = wheelPixels(e);
       (e.altKey ? turn : pull)(-x, -y);
     };
     wide.addEventListener("wheel", onWheel as EventListener, taking);
 
-    // Safari's trackpad pinch comes as its own events. On a touch screen it
-    // sends them too, on top of the pointers': there they are only cancelled,
-    // or the page would zoom under the city.
+    // On touch, Safari sends these on top of the pointer events: just cancel
+    // them.
     let scale = 1;
     let rotation = 0;
     const onGesture = (event: Event): void => {
@@ -285,8 +255,7 @@ export const useViewerGestures = (
     for (const type of ["gesturestart", "gesturechange", "gestureend"])
       wide.addEventListener(type, onGesture, taking);
 
-    // ── Keys ──────────────────────────────────────────────────────────────
-    /** What each key that is down is holding, by its place on the keyboard: Shift can change its letter meanwhile. */
+    /** By `code`: Shift changes the letter of a key that is down. */
     const keys = new Map<string, Nudge>();
     const letGo = (): void => {
       keys.clear();
@@ -294,7 +263,7 @@ export const useViewerGestures = (
     };
     const onKeyDown = (event: Event): void => {
       const e = event as KeyboardEvent;
-      // With ⌘ down a Mac never says the other key came up.
+      // macOS sends no keyup while ⌘ is down.
       if (e.metaKey || e.ctrlKey || e.altKey) {
         letGo();
         return;

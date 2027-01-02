@@ -1,20 +1,6 @@
 /**
- * wire/trafficLayer.ts — The streets and the traffic on them, in one group.
- *
- * The streets are a static `LineSegments` of every edge in the graph, in the
- * wire's dim cyan and barely there: enough that the movement reads as
- * traffic on streets rather than sparks in the dark. Every agent is then a
- * stroke with a dot on its head, and the two kinds of agent are told apart
- * by shape and by colour: a vehicle's stroke lies along its street, twelve
- * metres of amber behind a four-pixel headlight (Metrobús in its own red,
- * cyclists a pale mint); a person's stands up, a 1.7 m tick of near-white
- * on the sidewalk under a two-pixel head. The cyan city uses neither
- * colour, so both are figure against its ground. Alpha rides in the vertex
- * colours; the dots are an index into the strokes' own vertices, so one
- * buffer and one write a frame serve both; all take the scene's fog, draw after the
- * glass and never write depth, so the wire shows through them. The draw
- * ranges follow the simulation's live counts, so a thinned rush hour costs
- * the GPU only what moves.
+ * Vehicles lie along the street, people stand up. Drawn after the glass,
+ * without depth writes.
  */
 import {
   BufferAttribute,
@@ -43,12 +29,11 @@ import { WIRE_DIM, type Rgb } from "./wireframe";
 
 interface Style {
   rgb: Rgb;
-  /** alpha at the head of the stroke and at its tail */
+  /** alpha */
   head: number;
   tail: number;
 }
 
-/** How each kind is drawn; the head dot's size is per group below. */
 const STYLE: Record<Kind, Style> = {
   [KIND_CAR]: { rgb: [1.0, 0.72, 0.36], head: 1, tail: 0.14 },
   [KIND_BUS]: { rgb: [1.0, 0.36, 0.3], head: 1, tail: 0.2 },
@@ -57,17 +42,14 @@ const STYLE: Record<Kind, Style> = {
 };
 const VEHICLE_HEAD_PX = 4;
 const PERSON_HEAD_PX = 3;
-/** Street alpha per class: major, minor, walk, cycle. */
+/** major, minor, walk, cycle */
 const STREET_ALPHA = [0.3, 0.16, 0.07, 0.16];
-/** Drawn after the building glass (renderOrder 1). */
+/** After the glass (1). */
 const RENDER_ORDER = 2;
 
 export interface TrafficLayer {
-  /** Add this to the scene: streets, strokes and heads. */
   group: Group;
-  /** Rewrite every position from the simulation's state. */
   update(net: RoadNetwork, tr: Traffic): void;
-  /** 0–1: fade-in and the station dim, together. */
   setOpacity(k: number): void;
   dispose(): void;
 }
@@ -86,7 +68,6 @@ const place = <T extends LineSegments | Points>(object: T): T => {
   return object;
 };
 
-/** Every edge of the graph as segments, with its class's alpha. */
 const streetGeometry = (net: RoadNetwork): BufferGeometry => {
   let segments = 0;
   for (const e of net.edges) segments += e.pts.length / 3 - 1;
@@ -106,7 +87,6 @@ const streetGeometry = (net: RoadNetwork): BufferGeometry => {
     }
   }
   const g = new BufferGeometry();
-  // Never written again: the copy on this side goes once the GPU has its own.
   const position = new BufferAttribute(positions, 3);
   g.setAttribute("position", position);
   g.computeBoundingSphere();
@@ -121,14 +101,9 @@ interface Strokes {
   materials: [LineBasicMaterial, PointsMaterial];
   geometries: [BufferGeometry, BufferGeometry];
   mark(): void;
-  /** draw the first `n` strokes and heads */
   setLive(n: number): void;
 }
 
-/**
- * `count` strokes of two vertices each, coloured by the kind at
- * `kinds[first + i]`, with a dot on every head.
- */
 const strokes = (
   kinds: Uint8Array,
   first: number,
@@ -148,7 +123,7 @@ const strokes = (
   lineGeometry.setAttribute("color", color);
   const lines = place(new LineSegments(lineGeometry, lineMaterial()));
 
-  // The head is the second vertex of its stroke.
+  // The head is the second vertex of each stroke.
   const headGeometry = new BufferGeometry();
   headGeometry.setAttribute("position", position);
   headGeometry.setAttribute("color", color);
